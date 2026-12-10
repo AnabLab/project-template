@@ -17,7 +17,7 @@
     statement: root.dataset.statement || "STATEMENT.md",
     leanStatement: root.dataset.leanStatement || "",
     leanProof: root.dataset.leanProof || "",
-    theorem: root.dataset.theorem || "",
+    openLabel: root.dataset.openLabel || "Statement only",
     prompts: root.dataset.prompts || "PROMPTS.md",
     repository: root.dataset.repository || "",
     branch: root.dataset.branch || "main",
@@ -47,7 +47,7 @@
       else node.setAttribute(key, attrs[key]);
     });
     (children || []).forEach(function (child) {
-      node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+      if (child) node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
     });
     return node;
   }
@@ -77,6 +77,10 @@
     return repositoryUrl + "/" + kind + "/" + encodeURIComponent(cfg.branch) + "/" +
       path.split("/").map(encodeURIComponent).join("/");
   }
+
+  // Where a file of the repository can be read: on GitHub when the repository
+  // is known, otherwise the file itself.
+  function fileLink(path) { return repository ? onGitHub("blob", path) : path; }
 
   function read(path) {
     if (!path) return Promise.reject(new Error("no file named"));
@@ -187,7 +191,7 @@
   // A link is kept only when the browser itself reads it as an ordinary web
   // or mail address; anything else is shown as plain text.
   function safeLink(address) {
-    if (!address || /[\u0000- \u007f]/.test(address)) return null;
+    if (!address || /[\u0000-\u0020\u007f]/.test(address)) return null;
     var probe = document.createElement("a");
     probe.href = address;
     return /^(https?|mailto):$/.test(probe.protocol) ? probe.href : null;
@@ -227,7 +231,7 @@
           var name = text.slice(i + ticks.length, end).trim();
           var code = el("code", { text: name });
           var target = link ? link(name) : null;
-          parent.appendChild(target ? el("a", { class: "lean-ref", href: target, title: "Show this declaration in the Lean statement" }, [code]) : code);
+          parent.appendChild(target ? el("a", { class: "lean-ref", href: target, title: "Show this declaration in the Lean statements" }, [code]) : code);
           i = end + ticks.length;
           continue;
         }
@@ -237,8 +241,8 @@
         end = closingDollar(text, i + 1);
         if (end !== -1) {
           // Punctuation next to a formula stays on the same line as the formula.
-          var lead = (plain.match(/[(\[\u2018\u201C]+$/) || [""])[0];
-          var tail = (text.slice(end + 1).match(/^[.,;:!?)\]\u2019\u201D]+/) || [""])[0];
+          var lead = (plain.match(/[(\[\u2018\u201c]+$/) || [""])[0];
+          var tail = (text.slice(end + 1).match(/^[.,;:!?)\]\u2019\u201d]+/) || [""])[0];
           plain = plain.slice(0, plain.length - lead.length);
           flush();
           var math = mathNode(text.slice(i + 1, end), false);
@@ -285,14 +289,14 @@
     flush();
   }
 
-  // Shows blocks in `container`. Headings are shifted so that "## x" in the
+  // Shows blocks in `container`. Headings are shifted so that "### x" in the
   // file sits below the page's own headings.
   function showBlocks(container, blocks, link) {
     clear(container);
     blocks.forEach(function (block) {
       var node;
       if (block.type === "heading") {
-        node = el("h" + Math.min(block.level + 2, 5));
+        node = el("h" + Math.min(block.level + 1, 5));
         inline(node, block.text, link);
       } else if (block.type === "para") {
         node = el("p");
@@ -316,7 +320,6 @@
       }
       container.appendChild(node);
     });
-    typeset(container);
   }
 
   var katexLoading = null;
@@ -355,9 +358,9 @@
 
   var KEYWORDS = {};
   ("abbrev at axiom by calc class decreasing_by def deriving do else end example extends from fun have if " +
-   "import in inductive instance lemma let local match mutual namespace noncomputable opaque open private " +
-   "protected public scoped section set_option show structure termination_by then theorem universe variable " +
-   "where with").split(" ").forEach(function (word) { KEYWORDS[word] = true; });
+   "import in inductive instance lemma let local match module mutual namespace noncomputable opaque open " +
+   "private protected public scoped section set_option show structure termination_by then theorem universe " +
+   "variable where with").split(" ").forEach(function (word) { KEYWORDS[word] = true; });
 
   var WORD = /[\p{L}_][\p{L}\p{N}_'.!?]*/uy;
   var COMMAND = /#[a-z_]+/y;
@@ -451,6 +454,12 @@
     pre.appendChild(code);
   }
 
+  function plainLean(source) {
+    var pre = el("pre", { class: "lean plain" });
+    showLean(pre, source, "");
+    return pre;
+  }
+
   // Lean source with comments and strings blanked out, line structure kept.
   function leanCode(source) {
     return leanTokens(source).map(function (token) {
@@ -459,34 +468,60 @@
     }).join("");
   }
 
-  var DECLARATION = /^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|public|noncomputable|partial|unsafe|nonrec)\s+)*(?:def|theorem|lemma|abbrev|structure|class|inductive|instance|axiom|opaque)\s+([^\s:({\[⦃]+)/;
+  var MODIFIERS = "(?:@\\[[^\\]]*\\]\\s*)*(?:(?:private|protected|public|noncomputable|partial|unsafe|nonrec)\\s+)*";
+  var DECLARATION = new RegExp("^\\s*" + MODIFIERS +
+    "(def|theorem|lemma|abbrev|structure|class|inductive|instance|axiom|opaque)\\s+([^\\s:({\\[\u2983]+)");
+  var SCOPE = new RegExp("^\\s*" + MODIFIERS + "(?:section|mutual)\\b");
+  var BOUNDARY = new RegExp("^\\s*(?:" + MODIFIERS +
+    "(?:end|namespace|section|mutual|open|universe|variable|export|attribute|set_option|macro|syntax|notation)\\b|@\\[|#)");
 
-  // The declarations in a Lean file: name -> line number. Both the full name
-  // (with namespaces) and the short one are listed.
-  function leanDeclarations(source) {
-    var lines = {};
+  // The declarations of a Lean file, in order: kind, short name, full name
+  // (with namespaces) and line number.
+  function leanOutline(source) {
+    var items = [];
     var scope = [];
     leanCode(source).split("\n").forEach(function (text, k) {
       var m;
       if ((m = text.match(/^\s*namespace\s+(\S+)/))) scope.push(m[1]);
-      else if (/^\s*(?:section|mutual)\b/.test(text)) scope.push("");
+      else if (SCOPE.test(text)) scope.push("");
       else if (/^\s*end\b/.test(text)) scope.pop();
       else if ((m = text.match(DECLARATION))) {
-        var full = scope.filter(Boolean).concat(m[1]).join(".");
-        if (!Object.prototype.hasOwnProperty.call(lines, full)) lines[full] = k + 1;
-        if (!Object.prototype.hasOwnProperty.call(lines, m[1])) lines[m[1]] = k + 1;
+        items.push({ kind: m[1], name: m[2], full: scope.filter(Boolean).concat(m[2]).join("."), line: k + 1 });
       }
     });
-    return lines;
+    return items;
   }
 
-  function lineOf(declarations, name) {
-    return Object.prototype.hasOwnProperty.call(declarations, name) ? declarations[name] : 0;
+  // Whether `written` can be a way of writing the declaration `item`.
+  function names(written, item) {
+    return written === item.full || written === item.name || item.full.endsWith("." + written);
   }
 
-  // -------------------------------------------------------------- the status
+  function findDeclaration(items, written) {
+    return items.filter(function (item) { return item.full === written; })[0] ||
+      items.filter(function (item) { return names(written, item); })[0] || null;
+  }
 
-  // Reads the status lines for `theorem` from the proof file:
+  // The source of one declaration: its comment, its statement and its body,
+  // up to the next declaration.
+  function leanExcerpt(source, item) {
+    var raw = source.split("\n");
+    var code = leanCode(source).split("\n");
+    var first = item.line - 1;
+    while (first > 0 && raw[first - 1].trim() && (!code[first - 1].trim() || /^\s*@\[/.test(code[first - 1]))) first--;
+    var last = item.line;
+    while (last < raw.length) {
+      var startsComment = raw[last].trim().indexOf("/-") === 0 && !code[last].trim();
+      if (startsComment || DECLARATION.test(code[last]) || BOUNDARY.test(code[last])) break;
+      last++;
+    }
+    while (last > item.line && !raw[last - 1].trim()) last--;
+    return raw.slice(first, last).join("\n");
+  }
+
+  // ---------------------------------------------------- the status of a proof
+
+  // Reads the status lines for the theorem `name` from the proof file:
   //
   //   /-- info: 'Name' does not depend on any axioms -/
   //   #guard_msgs in
@@ -494,7 +529,7 @@
   //
   // Only this exact form counts, because only this form is one that Lean
   // checks in full. Returns null when the file has no such lines.
-  function readStatus(source, theorem) {
+  function readStatus(source, name) {
     var tokens = leanTokens(source);
     var found = [];
     var offset = 0;
@@ -515,74 +550,17 @@
         quote: source.slice(at, at + token.text.length + command[0].length)
       });
     });
-    if (!theorem) return null;
-    var short = theorem.split(".").pop();
-    return found.filter(function (f) { return f.name === theorem; })[0] ||
-      found.filter(function (f) { return f.asked === theorem || f.asked === short; })[0] || null;
+    var short = name.split(".").pop();
+    return found.filter(function (f) { return f.name === name; })[0] ||
+      found.filter(function (f) { return f.asked === name || f.asked === short; })[0] || null;
   }
 
-  // What the status lines amount to, in words.
-  function describeStatus(status) {
-    if (!cfg.theorem) {
-      return {
-        kind: "open",
-        label: "Statement only",
-        summary: "The project states its target in Lean. No proof theorem is claimed here."
-      };
-    }
-    if (!status) {
-      return {
-        kind: "unknown",
-        label: "No stated status",
-        summary: "The proof file has no status lines for " + (cfg.theorem || "a theorem") +
-          ", so this page cannot say how far the proof has got. AGENTS.md describes the lines to add."
-      };
-    }
-    if (!status.axioms) {
-      return {
-        kind: "unknown",
-        label: "Status not readable",
-        summary: "The proof file has status lines, but not in a form this page understands. They are quoted below."
-      };
-    }
-    var open = status.axioms.indexOf("sorryAx") !== -1;
-    var added = status.axioms.filter(function (a) { return a !== "sorryAx" && STANDARD_AXIOMS.indexOf(a) === -1; });
-    var assumes = added.length ? " It assumes, without proof: " + added.join(", ") + "." : "";
-    if (open) {
-      return {
-        kind: "open",
-        label: "Not yet proved",
-        summary: "The statement is written in Lean, but its proof is incomplete: at least one step is still marked “sorry”." + assumes
-      };
-    }
-    if (added.length) {
-      return {
-        kind: "assumed",
-        label: "Proved from added assumptions",
-        summary: "Lean has checked the proof, but the proof takes for granted something Lean has not checked." + assumes
-      };
-    }
-    return {
-      kind: "proved",
-      label: "Proved",
-      summary: "Lean has checked a complete proof of the Lean statement. " + (status.axioms.length
-        ? "It uses only standard axioms of Lean's logic: " + status.axioms.join(", ") + "."
-        : "It rests on no axioms.")
-    };
-  }
-
-  var MARKS = { proved: "✓", open: "○", assumed: "!", unknown: "?" };
-
-  // The opening lines of the theorem, up to where its proof begins.
-  function theoremHeader(source, theorem) {
-    if (!theorem) return "";
-    var declarations = leanDeclarations(source);
-    var at = lineOf(declarations, theorem) || lineOf(declarations, theorem.split(".").pop());
-    if (!at) return "";
+  // The opening lines of a declaration, up to where its body begins.
+  function leanHeader(source, item) {
     var lines = source.split("\n");
     var code = leanCode(source).split("\n");
     var out = [];
-    for (var k = at - 1; k < lines.length && out.length < 8; k++) {
+    for (var k = item.line - 1; k < lines.length && out.length < 12; k++) {
       var cut = code[k].indexOf(":=");
       if (cut !== -1) {
         out.push(lines[k].slice(0, cut).replace(/\s+$/, ""));
@@ -593,65 +571,207 @@
     return out.join("\n").replace(/\n+$/, "");
   }
 
-  function plainLean(source) {
-    var pre = el("pre", { class: "lean plain" });
-    showLean(pre, source, "");
-    return pre;
+  // The theorem in the proof file whose type is exactly the target, if any.
+  function proofOf(proofSource, target) {
+    var code = leanCode(proofSource);
+    return leanOutline(proofSource).filter(function (item) {
+      if (item.kind !== "theorem" && item.kind !== "lemma") return false;
+      var header = leanHeader(code, item).replace(/\s+/g, " ").trim();
+      var m = header.match(/(?:theorem|lemma)\s+\S+\s*:\s*(\S+)$/);
+      return Boolean(m) && names(m[1], target);
+    })[0] || null;
   }
 
-  function showStatus(source, problem) {
-    var body = byId("status-body");
-    var headline = byId("headline-status");
-    clear(body);
-    clear(headline);
+  var MARKS = { proved: "\u2713", open: "\u25cb", assumed: "!", unknown: "?", none: "" };
 
-    if (source === null) {
-      body.appendChild(el("div", { class: "status-card unknown" }, [
-        el("p", { class: "status-label" }, [el("span", { "aria-hidden": "true", text: MARKS.unknown }), "Status not available"]),
-        el("p", { class: "status-summary", text: "The proof file " + (cfg.leanProof || "(none named)") + " could not be read" + (problem ? " (" + problem + ")" : "") + "." })
-      ]));
-      return "unknown";
+  // The status of one target, in words. `target` has the target's short and
+  // full name; `proofSource` is the proof file's text, or null if unreadable.
+  function targetStatus(target, proofSource) {
+    if (proofSource === null) {
+      return { kind: "unknown", label: "Status not available", summary: "The file that records proofs, " + (cfg.leanProof || "(none named)") + ", could not be read." };
+    }
+    var theorem = proofOf(proofSource, target);
+    if (!theorem) {
+      return {
+        kind: "none",
+        label: cfg.openLabel,
+        summary: "Stated in Lean as a proposition, which claims nothing by itself. " + cfg.leanProof + " records no proof of it."
+      };
+    }
+    var header = leanHeader(proofSource, theorem);
+    var status = readStatus(proofSource, theorem.full);
+    if (!status || !status.axioms) {
+      return {
+        kind: "unknown",
+        label: "Status not stated",
+        summary: cfg.leanProof + " has a theorem of this type" + (status
+          ? ", but its status lines are not in a form this page understands."
+          : ", but no status lines for it, so this page cannot say whether its proof is complete."),
+        header: header,
+        quote: status ? status.quote : ""
+      };
+    }
+    var open = status.axioms.indexOf("sorryAx") !== -1;
+    var added = status.axioms.filter(function (a) { return a !== "sorryAx" && STANDARD_AXIOMS.indexOf(a) === -1; });
+    var assumes = added.length ? " It assumes, without proof: " + added.join(", ") + "." : "";
+    var said;
+    if (open) {
+      said = { kind: "open", label: "Not yet proved", summary: "A proof is under way but incomplete: at least one step is still marked \u201csorry\u201d." + assumes };
+    } else if (added.length) {
+      said = { kind: "assumed", label: "Proved from added assumptions", summary: "Lean has checked the proof, but the proof takes for granted something Lean has not checked." + assumes };
+    } else {
+      said = {
+        kind: "proved",
+        label: "Proved",
+        summary: "Lean has checked a complete proof of the Lean statement. " + (status.axioms.length
+          ? "It uses only standard axioms of Lean's logic: " + status.axioms.join(", ") + "."
+          : "It rests on no axioms.")
+      };
+    }
+    said.header = header;
+    said.quote = status.quote;
+    return said;
+  }
+
+  function chip(status) {
+    return el("span", { class: "chip " + status.kind }, [
+      MARKS[status.kind] ? el("span", { "aria-hidden": "true", text: MARKS[status.kind] }) : null,
+      status.label
+    ]);
+  }
+
+  // -------------------------------------------------- the statement in words
+
+  var statementText = null;
+  var leanText = null;
+  var leanItems = [];
+  var proofText = null;
+
+  function leanLink(name) {
+    var item = findDeclaration(leanItems, name);
+    return item ? "#lean-" + item.line : null;
+  }
+
+  // A section of the statement that is not a target. Sections after the first
+  // target are folded away so that the targets stay close together.
+  function showNote(section, folded) {
+    var body = el("div", { class: "prose" });
+    showBlocks(body, section.blocks, leanLink);
+    var title = el(folded ? "summary" : "h3");
+    inline(title, section.title, null);
+    if (folded) return el("details", { class: "fold" }, [title, body]);
+    body.insertBefore(title, body.firstChild);
+    return body;
+  }
+
+  // One target: its words beside its Lean declaration, with its status.
+  function showTarget(section, written, number) {
+    var item = findDeclaration(leanItems, written);
+    var status = item || leanText === null
+      ? targetStatus(item || { name: written.split(".").pop(), full: written }, proofText)
+      : { kind: "unknown", label: "Not in the Lean statements", summary: "There is no Lean statement to compare these words with, or to prove." };
+    var id = "target-" + number;
+
+    var title = el("h3");
+    inline(title, section.title, null);
+
+    var words = el("div", { class: "prose" });
+    showBlocks(words, section.blocks, leanLink);
+
+    var lean = el("div", { class: "side" }, [el("p", { class: "side-label" }, ["In Lean"])]);
+    if (leanText === null) {
+      lean.appendChild(el("p", { class: "hint", text: "Could not read " + (cfg.leanStatement || "the Lean statements") + "." }));
+    } else if (!item) {
+      lean.appendChild(el("p", { class: "hint", text: written + " is not declared in " + cfg.leanStatement + "." }));
+    } else {
+      lean.firstChild.appendChild(el("a", { class: "path", href: "#lean-" + item.line, text: cfg.leanStatement + ", line " + item.line }));
+      lean.appendChild(plainLean(leanExcerpt(leanText, item)));
     }
 
-    var status = readStatus(source, cfg.theorem);
-    var said = describeStatus(status);
-    var card = el("div", { class: "status-card " + said.kind }, [
-      el("p", { class: "status-label" }, [el("span", { "aria-hidden": "true", text: MARKS[said.kind] }), said.label]),
-      el("p", { class: "status-summary", text: said.summary })
+    var card = el("article", { class: "target", id: id }, [
+      el("header", { class: "target-head" }, [title, chip(status)]),
+      el("div", { class: "pair" }, [
+        el("div", { class: "side" }, [el("p", { class: "side-label", text: "In words" }), words]),
+        lean
+      ])
     ]);
 
-    var details = el("dl");
-    var header = theoremHeader(source, status ? status.name : cfg.theorem);
-    if (header) {
-      details.appendChild(el("dt", { text: "The theorem" }));
-      details.appendChild(el("dd", {}, [plainLean(header)]));
+    var basis = el("div", { class: "basis" }, [el("p", { text: status.summary })]);
+    if (status.header || status.quote) {
+      var evidence = el("details", {}, [el("summary", { text: "What this status rests on" })]);
+      if (status.header) {
+        evidence.appendChild(el("p", { class: "side-label", text: "The theorem" }));
+        evidence.appendChild(plainLean(status.header));
+      }
+      if (status.quote) {
+        evidence.appendChild(el("p", { class: "side-label", text: "Its stated status" }));
+        evidence.appendChild(plainLean(status.quote));
+        evidence.appendChild(el("p", { class: "hint", text: "Whenever the project is built, Lean compares the first of these lines with what it finds itself, and the build fails if they differ." }));
+      }
+      basis.appendChild(evidence);
     }
-    if (status) {
-      details.appendChild(el("dt", { text: "Its stated status" }));
-      details.appendChild(el("dd", {}, [plainLean(status.quote)]));
-    }
-    if (details.firstChild) card.appendChild(details);
+    card.appendChild(basis);
 
-    var note = el("p", { class: "status-note" }, ["Quoted from "]);
-    note.appendChild(el("a", { href: repository ? onGitHub("blob", cfg.leanProof) : cfg.leanProof, text: cfg.leanProof }));
-    note.appendChild(document.createTextNode(status
-      ? ". Whenever the project is built, Lean compares the first of the status lines with what it finds itself, and the build fails if they differ."
-      : "."));
-    card.appendChild(note);
+    var entry = el("a", { href: "#" + id });
+    inline(entry, section.title, null);
+    byId("summary").appendChild(el("li", {}, [entry, chip(status)]));
+    return card;
+  }
 
-    if (repository && /^[\w.-]+\.ya?ml$/.test(cfg.workflow)) {
-      var runs = repositoryUrl + "/actions/workflows/" + cfg.workflow;
-      var build = el("p", { class: "status-note" }, ["Latest build of " + cfg.branch + ": "]);
-      build.appendChild(el("a", { href: runs + "?query=branch%3A" + encodeURIComponent(cfg.branch) }, [
-        el("img", { src: runs + "/badge.svg?branch=" + encodeURIComponent(cfg.branch), alt: "build result", height: "20" })
-      ]));
-      card.appendChild(build);
+  // Shows the statement: its title, the text before the first section, then
+  // each section as a target or a note.
+  function showStatement(text) {
+    var blocks = parseBlocks(text);
+    if (blocks.length && blocks[0].type === "heading" && blocks[0].level === 1) {
+      var heading = byId("title");
+      clear(heading);
+      inline(heading, blocks.shift().text, null);
+      document.title = heading.textContent;
     }
 
-    body.appendChild(card);
-    headline.appendChild(document.createTextNode("Proof status: "));
-    headline.appendChild(el("a", { href: "#status", text: said.label }));
-    return said.kind;
+    var intro = [];
+    var sections = [];
+    blocks.forEach(function (block) {
+      if (block.type === "heading" && block.level === 2) sections.push({ title: block.text, blocks: [] });
+      else (sections.length ? sections[sections.length - 1].blocks : intro).push(block);
+    });
+
+    showBlocks(byId("intro"), intro, leanLink);
+    byId("intro").hidden = !intro.length;
+
+    var holder = byId("targets");
+    clear(holder);
+    clear(byId("summary"));
+    var targets = 0;
+    sections.forEach(function (section) {
+      var first = section.blocks[0];
+      var named = first && first.type === "para" ? first.text.match(/^Lean:\s*`([^`]+)`\.?$/) : null;
+      if (named) {
+        targets++;
+        holder.appendChild(showTarget({ title: section.title, blocks: section.blocks.slice(1) }, named[1].trim(), targets));
+      } else {
+        holder.appendChild(showNote(section, targets > 0));
+      }
+    });
+
+    var source = byId("status-source");
+    clear(source);
+    source.hidden = false;
+    if (!targets) {
+      source.textContent = "No target is named in " + cfg.statement + ". A section whose first line is \u201cLean: `Name`\u201d is shown beside that Lean declaration, with its status.";
+    } else {
+      source.appendChild(document.createTextNode("Statuses are read from "));
+      source.appendChild(el("a", { href: fileLink(cfg.leanProof), text: cfg.leanProof }));
+      source.appendChild(document.createTextNode(", and Lean confirms them whenever the project is built."));
+      if (repository && /^[\w.-]+\.ya?ml$/.test(cfg.workflow)) {
+        var runs = repositoryUrl + "/actions/workflows/" + cfg.workflow;
+        source.appendChild(document.createTextNode(" Latest build of " + cfg.branch + ": "));
+        source.appendChild(el("a", { href: runs + "?query=branch%3A" + encodeURIComponent(cfg.branch) }, [
+          el("img", { src: runs + "/badge.svg?branch=" + encodeURIComponent(cfg.branch), alt: "build result", height: "20" })
+        ]));
+      }
+    }
+    typeset(root);
   }
 
   // ------------------------------------------------------------ the requests
@@ -731,7 +851,7 @@
       var button = el("button", { type: "button", text: edits ? "Write the new text" : "Copy" });
       button.addEventListener("click", function () {
         if (edits) openEditor();
-        else copyText(filled, button, "Copied the request “" + request.title + "”.");
+        else copyText(filled, button, "Copied the request \u201c" + request.title + "\u201d.");
       });
       var pre = el("pre", { class: "prompt-text" });
       showRequestText(pre, shown);
@@ -748,36 +868,7 @@
     });
   }
 
-  // ------------------------------------------------- the statement in words
-
-  var statementText = null;
-  var declarations = {};
-
-  function leanLink(name) {
-    var line = lineOf(declarations, name);
-    return line ? "#lean-" + line : null;
-  }
-
-  // The statement as shown: its first "# Title" is the page's title, so the
-  // pane leaves it out unless a draft is being previewed.
-  function showWords(text, preview) {
-    var blocks = parseBlocks(text);
-    var first = blocks[0];
-    var titled = first && first.type === "heading" && first.level === 1;
-    if (!preview) {
-      if (titled) {
-        var title = el("span");
-        inline(title, first.text, null);
-        clear(byId("title"));
-        byId("title").appendChild(title);
-        document.title = title.textContent;
-        typeset(byId("title"));
-      }
-      showBlocks(byId("words"), titled ? blocks.slice(1) : blocks, leanLink);
-    } else {
-      showBlocks(byId("words"), blocks, leanLink);
-    }
-  }
+  // ------------------------------------------------- suggesting a change
 
   var previewTimer = null;
 
@@ -791,7 +882,6 @@
       byId("preview-banner").hidden = false;
       byId("edit-open").hidden = true;
       byId("edit-note").textContent = "";
-      showWords(draft.value, true);
     }
     editor.scrollIntoView({ block: "nearest" });
     draft.focus();
@@ -801,7 +891,7 @@
     byId("editor").hidden = true;
     byId("preview-banner").hidden = true;
     byId("edit-open").hidden = false;
-    showWords(statementText, false);
+    showStatement(statementText);
     byId("edit-open").focus();
   }
 
@@ -816,7 +906,7 @@
     var text = template
       ? fillIn(template.text).split(NEW_TEXT).join(draft.replace(/\n$/, ""))
       : "In " + (repositoryUrl || "[address of this repository]") + ", read AGENTS.md and follow it.\n\n" +
-        "I want " + cfg.statement + " to read exactly as written below. Tell me whether this changes the meaning of the claim, and show me the pull request text before you open it.\n\n" +
+        "I want " + cfg.statement + " to read exactly as written below. Tell me whether this changes the meaning of any target, then propose the change as a pull request.\n\n" +
         "----------\n" + draft + "----------";
     copyText(text, byId("edit-copy"), "Copied the request with your version of the statement.");
     note.textContent = "Paste the request to your AI agent. It will tell you whether the meaning changes and propose the change as a pull request.";
@@ -828,31 +918,37 @@
     byId("edit-copy").addEventListener("click", copyEditRequest);
     byId("draft").addEventListener("input", function () {
       clearTimeout(previewTimer);
-      previewTimer = setTimeout(function () { showWords(byId("draft").value, true); }, 250);
+      previewTimer = setTimeout(function () { showStatement(byId("draft").value); }, 250);
     });
   }
 
   // ------------------------------------------------------------- the page
 
   function showLinks() {
-    var footer = byId("footer-links");
-    if (repository) {
-      var line = byId("repository-line");
-      line.appendChild(el("a", { href: repositoryUrl, text: repository }));
-      line.appendChild(document.createTextNode(" on GitHub"));
-      byId("words-link").href = onGitHub("blob", cfg.statement);
-      byId("lean-link").href = onGitHub("blob", cfg.leanStatement);
-      var edit = byId("edit-github");
-      edit.href = onGitHub("edit", cfg.statement);
-      edit.hidden = false;
-      Array.prototype.forEach.call(footer.querySelectorAll("a"), function (a) {
-        a.href = onGitHub("blob", a.getAttribute("href"));
-      });
-      footer.appendChild(el("a", { href: repositoryUrl + "/pulls", text: "Proposed changes" }));
-      footer.appendChild(el("a", { href: repositoryUrl + "/issues", text: "Issues and research discussions" }));
-    }
     byId("words-link").textContent = cfg.statement;
+    byId("words-link").href = fileLink(cfg.statement);
     byId("lean-link").textContent = cfg.leanStatement;
+    byId("lean-link").href = fileLink(cfg.leanStatement);
+    if (!repository) return;
+
+    var line = byId("repository-line");
+    line.appendChild(el("a", { href: repositoryUrl, text: repository }));
+    line.appendChild(document.createTextNode(" on GitHub"));
+
+    var join = byId("join");
+    var how = byId("join-how");
+    join.insertBefore(el("a", { href: repositoryUrl + "/issues", text: "Discussion and open questions" }), how);
+    join.insertBefore(el("a", { href: repositoryUrl + "/issues/new", text: "Raise an idea or a problem" }), how);
+    join.insertBefore(el("a", { href: repositoryUrl + "/pulls", text: "Proposed changes" }), how);
+    how.href = onGitHub("blob", how.getAttribute("href"));
+
+    var edit = byId("edit-github");
+    edit.href = onGitHub("edit", cfg.statement);
+    edit.hidden = false;
+
+    Array.prototype.forEach.call(byId("footer-links").querySelectorAll("a"), function (a) {
+      a.href = onGitHub("blob", a.getAttribute("href"));
+    });
   }
 
   function settle(promise) {
@@ -862,14 +958,23 @@
     );
   }
 
+  // A link to a line of the Lean statements opens the folded file first.
+  function openLeanFor(address) {
+    if (/^#lean-\d+$/.test(address)) byId("lean-full").open = true;
+  }
+
   function start() {
     showLinks();
     wireEditor();
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest ? event.target.closest("a[href^='#lean-']") : null;
+      if (link) openLeanFor(link.getAttribute("href"));
+    });
 
     if (location.protocol === "file:") {
       var notice = byId("load-problem");
       notice.hidden = false;
-      notice.textContent = "This page was opened straight from the disk, and browsers do not let it read the project's files that way. In the project's folder, run “python3 -m http.server” and open the address it prints.";
+      notice.textContent = "This page was opened straight from the disk, and browsers do not let it read the project's files that way. In the project's folder, run \u201cpython3 -m http.server\u201d and open the address it prints.";
       byId("edit-open").hidden = true;
       return;
     }
@@ -882,30 +987,33 @@
     ]).then(function (files) {
       var words = files[0];
       var lean = files[1];
-      var proof = files[2];
       var prompts = files[3];
+      proofText = files[2].text;
 
       if (lean.text === null) {
-        byId("lean").textContent = "Could not read " + (cfg.leanStatement || "the Lean statement") + (lean.problem ? " (" + lean.problem + ")" : "") + ".";
+        byId("lean").textContent = "Could not read " + (cfg.leanStatement || "the Lean statements") + (lean.problem ? " (" + lean.problem + ")" : "") + ".";
       } else {
-        declarations = leanDeclarations(lean.text);
-        showLean(byId("lean"), lean.text, "lean-");
+        leanText = lean.text;
+        leanItems = leanOutline(leanText);
+        showLean(byId("lean"), leanText, "lean-");
       }
 
       if (words.text === null) {
-        byId("words").textContent = "Could not read " + cfg.statement + (words.problem ? " (" + words.problem + ")" : "") + ".";
+        var problem = byId("load-problem");
+        problem.hidden = false;
+        problem.textContent = "Could not read " + cfg.statement + (words.problem ? " (" + words.problem + ")" : "") + ".";
         byId("edit-open").hidden = true;
       } else {
         statementText = words.text;
-        showWords(statementText, false);
+        showStatement(statementText);
       }
 
-      showStatus(proof.text, proof.problem);
       showRequests(prompts.text, prompts.problem);
 
       // A link to a Lean line that was in the address before the lines existed.
       if (/^#lean-\d+$/.test(location.hash)) {
         var hash = location.hash;
+        openLeanFor(hash);
         location.hash = "";
         location.hash = hash;
       }

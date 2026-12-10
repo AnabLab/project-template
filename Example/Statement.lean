@@ -1,11 +1,10 @@
 /-!
-# The statement
+# The statements
 
-What the project claims, in Lean. `STATEMENT.md` says the same thing in words,
-and the project page shows the two side by side.
+What the project aims to prove, in Lean. `STATEMENT.md` says the same in words.
 
-Change this file only when the claim itself changes. Proofs go in
-`Example/Proof.lean`.
+Each target is a proposition. Stating it here claims nothing: it is neither
+assumed nor proved. Proofs are recorded in `Example/Proof.lean`.
 -/
 
 namespace Example
@@ -14,8 +13,12 @@ namespace Example
 def IsEven (n : Nat) : Prop :=
   ∃ k : Nat, n = 2 * k
 
-/-- The claim: the sum of two even natural numbers is even. -/
-def Claim : Prop :=
+/-- The sum of two even natural numbers is even. -/
+def SumClaim : Prop :=
   ∀ m n : Nat, IsEven m → IsEven n → IsEven (m + n)
+
+/-- The product of an even natural number with any natural number is even. -/
+def ProductClaim : Prop :=
+  ∀ m n : Nat, IsEven m → IsEven (m * n)
 
 end Example

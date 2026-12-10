@@ -12,22 +12,25 @@
   The project page. There is no build step: site/page.js reads the files named
   in the attributes below from this folder and displays them as they are.
 
-  data-statement       the statement in words
-  data-lean-statement  the statement in Lean
-  data-lean-proof      the Lean file that ends with the proof-status lines
-  data-theorem         the theorem those lines are about
-  data-prompts         the requests offered under "Work on this with your AI agent"
+  data-statement       the statement in words. A "## Section" whose first line
+                       is  Lean: `Name`  is a target, shown beside that
+                       declaration from the Lean statements
+  data-lean-statement  the Lean file that states the targets
+  data-lean-proof      the Lean file that records proofs: for each target that
+                       has one, a theorem of exactly that type and its status lines
+  data-open-label      what to call a target that has no recorded proof
+  data-prompts         the requests offered under "Take part"
   data-repository      owner/name on GitHub; leave empty on GitHub Pages, where
                        the page works it out from its own address
   data-branch          the branch that "view" and "edit" links point to
   data-workflow        optional: the file name of a GitHub Actions workflow whose
-                       build badge the status section should show
+                       build badge the page should show
 -->
 <main id="project"
       data-statement="STATEMENT.md"
       data-lean-statement="Example/Statement.lean"
       data-lean-proof="Example/Proof.lean"
-      data-theorem="Example.claim"
+      data-open-label="Statement only"
       data-prompts="PROMPTS.md"
       data-repository=""
       data-branch="main"
@@ -36,75 +39,67 @@
   <header class="masthead">
     <p class="kicker" id="repository-line"></p>
     <h1 id="title">Project statement</h1>
-    <p class="headline-status" id="headline-status"></p>
+    <ul class="summary" id="summary"></ul>
+    <nav class="join" id="join" aria-label="Take part">
+      <a href="INSTRUCTIONS.md" id="join-how">How to take part</a>
+    </nav>
   </header>
 
   <noscript>
     <p class="notice">
       This page needs JavaScript to display the project's files. You can read them directly:
       <a href="STATEMENT.md">the statement in words</a>,
-      <a href="Example/Statement.lean">the statement in Lean</a>,
-      <a href="Example/Proof.lean">the proof and its status</a>,
-      <a href="PROMPTS.md">requests for your AI agent</a>.
+      <a href="Example/Statement.lean">the Lean statements</a>,
+      <a href="Example/Proof.lean">the recorded proofs and their status</a>,
+      <a href="PROMPTS.md">requests for an AI agent</a>.
     </p>
   </noscript>
 
   <p class="notice" id="load-problem" hidden></p>
 
   <section aria-labelledby="statement-heading">
-    <h2 id="statement-heading">The statement</h2>
+    <div class="section-head">
+      <h2 id="statement-heading">The statement</h2>
+      <a class="path" id="words-link" href="STATEMENT.md">STATEMENT.md</a>
+      <button type="button" id="edit-open">Suggest a change</button>
+    </div>
     <p class="lede">
-      One claim, written twice. People read and agree on the words. Lean checks proofs
-      against the formal version, and cannot tell whether that version means what the
-      words say: that is for people to judge.
+      Each target is written twice: in words for people, and in Lean for the computer.
+      Lean checks proofs against the Lean version. Whether the two say the same thing is for people to judge.
     </p>
 
-    <div class="pair">
-      <article class="pane" aria-labelledby="words-heading">
-        <header class="pane-head">
-          <h3 id="words-heading">In words</h3>
-          <a class="path" id="words-link" href="STATEMENT.md">STATEMENT.md</a>
-          <button type="button" id="edit-open">Suggest a change</button>
-        </header>
-        <p class="banner" id="preview-banner" hidden>Preview of your version. Nothing is saved or sent from this page.</p>
-        <div class="prose" id="words"></div>
+    <form id="editor" hidden>
+      <label for="draft">Your version of the statement</label>
+      <textarea id="draft" rows="14" spellcheck="true"></textarea>
+      <p class="hint">
+        Formatting: <code># Title</code>, <code>## Section</code>, <code>*emphasis*</code>, <code>**strong**</code>,
+        <code>`code`</code>, lists starting with <code>-</code>, and mathematics between dollar signs.
+      </p>
+      <div class="actions">
+        <button type="button" class="primary" id="edit-copy">Copy the request for your agent</button>
+        <a id="edit-github" hidden>Edit on GitHub instead</a>
+        <button type="button" id="edit-close">Close without copying</button>
+      </div>
+      <p class="hint" id="edit-note" role="status"></p>
+    </form>
+    <p class="banner" id="preview-banner" hidden>Below is a preview of your version. Nothing is saved or sent from this page.</p>
 
-        <form id="editor" hidden>
-          <label for="draft">Your version of the statement</label>
-          <textarea id="draft" rows="14" spellcheck="true"></textarea>
-          <p class="hint">
-            Formatting: <code># Title</code>, <code>*emphasis*</code>, <code>**strong**</code>,
-            <code>`code`</code>, lists starting with <code>-</code>, and mathematics between dollar signs.
-          </p>
-          <div class="actions">
-            <button type="button" class="primary" id="edit-copy">Copy the request for your agent</button>
-            <a id="edit-github" hidden>Edit on GitHub instead</a>
-            <button type="button" id="edit-close">Close without copying</button>
-          </div>
-          <p class="hint" id="edit-note" role="status"></p>
-        </form>
-      </article>
+    <div class="prose" id="intro"></div>
+    <div id="targets"></div>
+    <p class="hint" id="status-source" hidden></p>
 
-      <article class="pane" aria-labelledby="lean-heading">
-        <header class="pane-head">
-          <h3 id="lean-heading">In Lean</h3>
-          <a class="path" id="lean-link" href="Example/Statement.lean">Example/Statement.lean</a>
-        </header>
-        <pre class="lean" id="lean" tabindex="0" aria-labelledby="lean-heading"></pre>
-      </article>
-    </div>
-  </section>
-
-  <section aria-labelledby="status-heading" id="status">
-    <h2 id="status-heading">Proof status</h2>
-    <div id="status-body"></div>
+    <details class="fold" id="lean-full">
+      <summary>The Lean statements in full <a class="path" id="lean-link" href="Example/Statement.lean">Example/Statement.lean</a></summary>
+      <pre class="lean" id="lean" tabindex="0" aria-label="The Lean statements in full"></pre>
+    </details>
   </section>
 
   <section aria-labelledby="prompts-heading">
-    <h2 id="prompts-heading">Work on this with your AI agent</h2>
-    <p class="lede">
-      You do not need to read Lean or use git. Copy a request, paste it to your own AI agent,
-      and fill in anything in [square brackets].
+    <h2 id="prompts-heading">Take part</h2>
+    <p class="lede" id="take-part">
+      Ideas, questions, objections, counterexamples and partial results are all welcome in the project's
+      issues and pull requests on GitHub. Write there yourself, or give one of these requests to your own
+      AI agent and fill in anything in [square brackets].
     </p>
     <div id="prompt-list"></div>
   </section>

@@ -1,6 +1,6 @@
 # Take part in the research
 
-Read [the statement](STATEMENT.md) or open the project page to see the words and the formalization side by side. The template comes with a small proved example. A new project can have several open conjectures.
+Read [the statement](STATEMENT.md) or open the project page to see the words and the formalization side by side. The template comes with two small examples, one with a checked proof. A new project can have several open conjectures.
 
 ## Join a conversation
 
