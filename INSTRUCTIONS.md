@@ -14,7 +14,7 @@ The work happens in this repository's issues and pull requests on GitHub. You ca
 
 - **Ask a question, share a reference or raise an objection.** Open an issue, or comment on one that already discusses it. An idea can be useful long before it becomes a proof.
 - **Review a hypothesis or an argument.** Comment on the issue or pull request. Say what you checked, what you found and what you would test next.
-- **Propose a change.** A pull request can add a lemma, a partial argument, a source, a correction or a clearer explanation. A formal proof in Lean goes the same way. A result or an observation worth keeping can become a section of [RESULTS.md](RESULTS.md), which the project page shows.
+- **Propose a change.** A pull request can add a lemma, a partial argument, a source, a correction or a clearer explanation. A formal proof in Lean goes the same way. A result or an observation worth keeping can become a page of the project site: a Markdown file in `pages/`, listed in [pages.toml](pages.toml).
 
 An agent can help with any of these. For example, it can turn a mathematical question into an issue for someone who has never used Git. The project page offers [requests](PROMPTS.md) for common tasks that you can copy to an agent.
 
