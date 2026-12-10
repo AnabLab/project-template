@@ -1,7 +1,8 @@
 <!--
   The body of the page of requests for agents, inside the layout in
-  index.html. The build fills in the title and the requests as text;
-  site/page.js turns each request into a card with a copy button.
+  index.html. The build fills in the title, the actions and editor from
+  site/editor.html, and the requests as text; site/page.js turns each
+  request into a card with a copy button.
 -->
 <section class="prompts" aria-labelledby="title">
   <h1 id="title"><!-- prompts-title --></h1>
@@ -10,5 +11,6 @@
     issues and pull requests on GitHub. Write there yourself, or give one of these requests to your own
     AI agent and fill in anything in [square brackets].
   </p>
+  <!-- page-actions -->
   <div id="prompt-list"><div class="prose"><!-- prompts --></div></div>
 </section>

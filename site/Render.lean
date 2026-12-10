@@ -1,5 +1,5 @@
 import SubVerso.Module
-import Verso.Code.Highlighted
+import VersoBlog
 import Verso.Code.Highlighted.WebAssets
 import Lake.Toml
 
@@ -9,10 +9,13 @@ open Lean Verso.Output Verso.Code SubVerso.Module
 # The project site
 
 Writes one static page for each entry of the page list (`pages.toml` by default) into a copy of
-the committed repository. `index.html` is the layout of every page and holds the project's
-settings. `site/statement.html` and `site/prompts.html` are the bodies of the two special pages.
-Every other page is a Markdown file, rendered here so that it reads without JavaScript;
-`site/page.js` then adds statuses, the editor, copy buttons and the edit and add actions.
+the committed repository. The pages form a site of Verso's blog genre, nested as in the list, and
+Verso's site generator writes them with a theme that keeps the project's own markup:
+`index.html` is the layout of every page and holds the project's settings,
+`site/statement.html` and `site/prompts.html` are the bodies of the two special pages, and
+`site/editor.html` holds the actions and the editor of every page. Every page is rendered here
+from Markdown so that it reads without JavaScript; `site/page.js` then adds statuses, the editor,
+copy buttons and the edit and add actions.
 
 This program reads only the committed files and the declaration data extracted by the Lean job.
 It runs no Lean code of the project.
@@ -294,6 +297,41 @@ private def setTitle (html title : String) : IO String := do
   let [_, after] := rest.splitOn "</title>" | fail "expected one </title> in index.html"
   return before ++ "<title>" ++ (Html.text title).render ++ "</title>" ++ after
 
+/-- A page as a part of Verso's blog genre, whose content is the page's rendered body. -/
+private def pagePart (title : String) (body : Html) : Verso.Doc.Part Verso.Genre.Blog.Page :=
+  .mk #[.text title] title none #[.other (Verso.Genre.Blog.BlockExt.blob body) #[]] #[]
+
+/-- The pages under `path`, as directories of a Verso site. -/
+private partial def siteDirs (pages : Array Page) (part : Page → Verso.Doc.Part Verso.Genre.Blog.Page)
+    (path : String) : Array Verso.Genre.Blog.Dir :=
+  (pages.filter fun p => !p.path.isEmpty && parentPath? p.path == some path).map fun p =>
+    .page ((segments p.path).getLast?.getD p.path) (.mkSimple p.path) (part p) (siteDirs pages part p.path)
+
+/-- The theme puts each page's body into its frame: the layout, filled in for that page, before and
+after the body. -/
+private def frameTheme (frames : Std.HashMap String (String × String)) : Verso.Genre.Blog.Theme :=
+  { Verso.Genre.Blog.Theme.default with
+    primaryTemplate := do
+      let path := "/".intercalate (← Verso.Genre.Blog.currentPath).toList
+      let body : Html ← Verso.Genre.Blog.Template.param "content"
+      let (before, after) := frames.getD path ("", "")
+      return .raw (before ++ body.render ++ after)
+    pageTemplate := Verso.Genre.Blog.Template.param "content" }
+
+open Verso.Genre.Blog.Template in
+/-- Verso's site generator, as `blogMain` runs it, without the copy of KaTeX and the document index
+that it adds for its own themes. These pages load KaTeX themselves. -/
+private def writeSite (theme : Verso.Genre.Blog.Theme) (site : Verso.Genre.Blog.Site)
+    (out : System.FilePath) (components : Verso.Genre.Blog.Components := by exact %registered_components) :
+    IO UInt32 :=
+  Verso.withLogger fun logger => do
+    let config : Verso.Genre.Blog.Config := { destination := out }
+    let (site, xref) ← site.traverse config components |>.run logger
+    let context : Verso.Genre.Blog.Generate.Context := {
+      theme, site, xref, components, config, dir := out, header := "<!doctype html>", linkTargets := {},
+      ctxt := { path := .root, config, components } }
+    let (((), _), _) ← site.generate theme context .empty {} |>.run logger
+
 def main (args : List String) : IO Unit := do
   let [input, output, repositoryArg] := args
     | fail "expected the module JSON, the site directory and the repository (owner/name, or empty)"
@@ -387,9 +425,16 @@ def main (args : List String) : IO Unit := do
 
   let statementFragment ← IO.FS.readFile (stage / "site" / "statement.html")
   let promptsFragment ← IO.FS.readFile (stage / "site" / "prompts.html")
+  let editorFragment ← IO.FS.readFile (stage / "site" / "editor.html")
+  -- Verso's generator writes the doctype.
+  let layout := match layout.splitOn "<!doctype html>\n" with
+    | "" :: rest => "<!doctype html>\n".intercalate rest
+    | _ => layout
   let context : HighlightHtmlM.Context Verso.Doc.Genre.none :=
     { linkTargets := {}, traverseContext := (), definitionIds := {}, options := {} }
   let mut hovers : Hover.State Html := {}
+  let mut bodies : Std.HashMap String (String × Html) := {}
+  let mut frames : Std.HashMap String (String × String) := {}
 
   for (page, blocks) in pages.zip docs do
     let root := rootPrefix page.path
@@ -415,6 +460,18 @@ def main (args : List String) : IO Unit := do
       if ancestors.isEmpty then .empty else
       html%{<nav class="breadcrumb" aria-label="Section">{ancestors.map fun a =>
         html%{<a href={pageLink page a}>{a.title}</a><span aria-hidden="true">{Html.text " › "}</span>}}</nav>}
+    -- Every page but the home page lists the pages in its section that its own text does not
+    -- link to, so that each page can be reached; the menu lists those of the home page.
+    let sectionList (text : String) : Html :=
+      let links (c : Page) := ["\"", "#"].any fun after =>
+        (text.splitOn s!"href=\"{escapeAttr (pageLink page c)}{after}").length > 1
+      let unlinked := children.filter (!links ·)
+      if unlinked.isEmpty || page.path.isEmpty then .empty else
+      html%{<nav class="children" aria-label="In this section">
+        <ul>{unlinked.map fun c => html%{<li><a href={pageLink page c}>{c.title}</a></li>}}</ul></nav>}
+    let sourceLine : Html :=
+      html%{<p class="page-source">{Html.text "Written in "}<a href={sourceLink}>{page.source}</a>{Html.text "."}</p>}
+    let actions := rebase root editorFragment
 
     let mut content := ""
     let mut assets := ""
@@ -425,9 +482,12 @@ def main (args : List String) : IO Unit := do
       let sections := rawSections.map fun (title, name?, part) =>
         (title.map (fixText links false), name?, part.map (fixBlock links))
       let mut cards := Html.empty
+      -- The statement's own text, without the lists of related pages.
+      let mut ownText := (prose intro).render
       let mut seenTarget := false
       let mut n := 0
       for (title, name?, part) in sections do
+        ownText := ownText ++ (prose part).render
         match name? with
         | some marker =>
           let (name, item) ← findTarget mod marker
@@ -458,9 +518,10 @@ def main (args : List String) : IO Unit := do
             else html%{<div class="prose" id={id}><h3>{Html.Markdown.texts title}</h3>{prose part}</div>})
       let mut fragment := rebase root statementFragment
       fragment ← insertOnce fragment "<!-- statement-title -->" heading.render "site/statement.html"
+      fragment ← insertOnce fragment "<!-- page-actions -->" actions "site/statement.html"
       fragment ← insertOnce fragment "<!-- statement-intro -->" (prose intro).render "site/statement.html"
       fragment ← insertOnce fragment "<!-- statement-body -->" cards.render "site/statement.html"
-      content := fragment
+      content := breadcrumb.render ++ fragment ++ (sectionList ownText).render
       assets := (html%{
         <link rel="stylesheet" href="verso/highlight.css"/>
         <link rel="stylesheet" href="verso/tippy.css"/>
@@ -470,21 +531,18 @@ def main (args : List String) : IO Unit := do
     else if page.kind == "prompts" then
       let mut fragment := rebase root promptsFragment
       fragment ← insertOnce fragment "<!-- prompts-title -->" heading.render "site/prompts.html"
+      fragment ← insertOnce fragment "<!-- page-actions -->" actions "site/prompts.html"
       fragment ← insertOnce fragment "<!-- prompts -->" (prose body).render "site/prompts.html"
-      content := fragment
+      content := breadcrumb.render ++ fragment ++ (sectionList fragment).render ++ sourceLine.render
     else
-      let sectionList : Html :=
-        if children.isEmpty || page.path.isEmpty then .empty else
-        html%{<nav class="children" aria-label="In this section">
-          <ul>{children.map fun c => html%{<li><a href={pageLink page c}>{c.title}</a></li>}}</ul></nav>}
-      content := (html%{
+      let text := prose body
+      content := breadcrumb.render ++ (html%{
         <article class="page">
-          {breadcrumb}
           <h1 id="title">{heading}</h1>
-          <div class="prose" id="page-text">{prose body}</div>
-          {sectionList}
-          <p class="page-source">{Html.text "Written in "}<a href={sourceLink}>{page.source}</a>{Html.text "."}</p>
-          <div id="page-actions"></div>
+          {(.raw actions : Html)}
+          <div class="prose" id="page-text">{text}</div>
+          {sectionList text.render}
+          {sourceLine}
         </article>}).render
 
     let nav : Html := html%{
@@ -503,10 +561,17 @@ def main (args : List String) : IO Unit := do
        s!" data-path=\"{escapeAttr page.path}\" data-source=\"{escapeAttr page.source}\"" ++
        s!" data-title=\"{escapeAttr headingText}\" data-site=\"{escapeAttr site.compress}\"")
     html ← insertOnce html "<!-- site-nav -->" nav.render
-    html ← insertOnce html "<!-- page -->" content
-    let dir := if page.path.isEmpty then stage else stage / page.path
-    IO.FS.createDirAll dir
-    IO.FS.writeFile (dir / "index.html") html
+    let [before, after] := html.splitOn "<!-- page -->" | fail "expected exactly one <!-- page --> in index.html"
+    frames := frames.insert page.path (before, after)
+    bodies := bodies.insert page.path (headingText, .raw content)
+
+  -- Verso writes each page into its directory, nested as in the page list.
+  let part (page : Page) : Verso.Doc.Part Verso.Genre.Blog.Page :=
+    let (title, body) := bodies.getD page.path (page.title, .empty)
+    pagePart title body
+  let some home := pages.find? (·.path.isEmpty) | fail s!"{cfg.pages}: there is no home page"
+  let written ← writeSite (frameTheme frames) (.page (.mkSimple "home") (part home) (siteDirs pages part "")) stage
+  if written != 0 then fail "Verso could not write the site"
 
   -- Old addresses of pages lead to their new ones, with or without JavaScript.
   for page in pages do

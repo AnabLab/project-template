@@ -3,8 +3,9 @@
  *
  * The build (site/Render.lean) writes every page as static HTML, with the
  * Lean declarations rendered by Verso. This script adds what needs the
- * reader's browser: statuses read from the Lean files, the statement editor,
- * copy buttons for the requests, and the edit and add actions of each page.
+ * reader's browser: statuses read from the Lean files, copy buttons for the
+ * requests, and the actions of each page: a link to copy, an editor for the
+ * page's Markdown with a preview in place, and a way to add a page.
  */
 (function () {
   "use strict";
@@ -216,9 +217,29 @@
     return m ? m[1] : "";
   }
 
+  // A relative link in a page's Markdown, read from the folder of the page's
+  // file as GitHub reads it, as a path from the repository root.
+  function fromSource(address) {
+    if (!address || /^([a-z][\w+.-]*:|#|\/\/)/i.test(address)) return address;
+    var cut = address.indexOf("#");
+    var hash = cut === -1 ? "" : address.slice(cut);
+    var parts = address.charAt(0) === "/" ? [] : cfg.source.split("/").slice(0, -1);
+    var steps = (cut === -1 ? address : address.slice(0, cut)).split("/");
+    for (var k = 0; k < steps.length; k++) {
+      if (steps[k] === "..") {
+        if (!parts.length) return address;
+        parts.pop();
+      } else if (steps[k] && steps[k] !== ".") {
+        parts.push(steps[k]);
+      }
+    }
+    return parts.join("/") + hash;
+  }
+
   // A relative link to a file of the repository opens that file on GitHub
   // when the repository is known. Other addresses go through safeLink.
   function resolveLink(address) {
+    address = fromSource(address);
     var path = repositoryPath(address);
     var page = path ? (Array.isArray(site.pages) ? site.pages : []).filter(function (p) { return p.source === path; })[0] : null;
     if (page) return cfg.rootPath + (page.path ? page.path + "/" : "") + address.slice(path.length);
@@ -919,7 +940,7 @@
       var shown = filled.split(NEW_TEXT).join("[your new text]");
       var button = el("button", { type: "button", text: edits ? "Write the new text" : "Copy" });
       button.addEventListener("click", function () {
-        if (edits && byId("editor")) openEditor();
+        if (edits && cfg.kind === "statement") openEditor();
         else if (edits && pageOfKind("statement")) location.href = pageUrl(pageOfKind("statement")) + "#edit";
         else copyText(filled, button, "Copied the request \u201c" + request.title + "\u201d.");
       });
@@ -976,44 +997,25 @@
     return repositoryUrl + "/issues/new?title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
   }
 
-  function editPanel(title, address) {
-    var panel = el("details", { class: "action" }, [el("summary", { text: "Suggest an edit" })]);
-    var about = el("p", {}, ["This page is written in "]);
-    about.appendChild(el("a", { href: fileLink(cfg.source), text: cfg.source }));
-    about.appendChild(document.createTextNode(". Its title and place on the site are in "));
-    about.appendChild(el("a", { href: fileLink(cfg.pages), text: cfg.pages }));
-    about.appendChild(document.createTextNode("."));
-    panel.appendChild(about);
-    if (repository) {
-      panel.appendChild(linkRow([
-        ["Edit " + cfg.source + " on GitHub", onGitHub("edit", cfg.source)],
-        ["Discuss it in a new issue", newIssue("About \u201c" + title + "\u201d", "About the page \u201c" + title + "\u201d (" + address + "):\n\n")]
-      ]));
-      panel.appendChild(el("p", { class: "hint", text: "GitHub asks you to sign in. Nothing is published until you open the pull request or the issue." }));
-    }
-    panel.appendChild(el("p", { text: "Or give this request to your AI agent, with your change in place of the part in square brackets:" }));
-    panel.appendChild(requestBox(
-      "In " + (repositoryUrl || "[address of this repository]") + ", read INSTRUCTIONS.md and follow it.\n\n" +
-      "I want to change the page \u201c" + title + "\u201d (" + address + "). It is written in " + cfg.source + ".\n\n" +
-      "The change: [describe the change].\n\n" +
-      "Make the change on a new branch. If it moves or renames the page, update " + cfg.pages +
-      " and keep the old address in its aliases. Show me the pull request text before you open it.",
-      "Copied the request to change \u201c" + title + "\u201d."));
-    return panel;
+  // A new page goes in a section: this page's own if it has one, otherwise the
+  // section this page is in. From the home page, a new top-level page.
+  function addSection() {
+    var hasChildren = sitePages.some(function (page) { return page.path.indexOf(cfg.path + "/") === 0; });
+    var path = !cfg.path || hasChildren ? cfg.path : cfg.path.split("/").slice(0, -1).join("/");
+    var section = sitePages.filter(function (page) { return page.path === path; })[0];
+    return { path: path, title: path && section ? section.title : "" };
   }
 
-  // A new page in a section: this page's own if it has one, otherwise the
-  // section this page is in. From the home page, a new top-level page.
-  function addPanel(address) {
-    var hasChildren = sitePages.some(function (page) { return page.path.indexOf(cfg.path + "/") === 0; });
-    var sectionPath = !cfg.path || hasChildren ? cfg.path : cfg.path.split("/").slice(0, -1).join("/");
-    var section = sitePages.filter(function (page) { return page.path === sectionPath; })[0];
-    var sectionTitle = sectionPath && section ? section.title : "";
-    var folder = "pages/" + (sectionPath ? sectionPath + "/" : "");
-    var where = sectionPath
-      ? "in the section \u201c" + sectionTitle + "\u201d, with a path that starts with \u201c" + sectionPath + "/\u201d"
+  function addLabel(section) {
+    return section.path ? "Add a page to \u201c" + section.title + "\u201d" : "Add a page";
+  }
+
+  function addPanel(address, section) {
+    var folder = "pages/" + (section.path ? section.path + "/" : "");
+    var where = section.path
+      ? "in the section \u201c" + section.title + "\u201d, with a path that starts with \u201c" + section.path + "/\u201d"
       : "as a top-level page, with a path without \u201c/\u201d";
-    var panel = el("details", { class: "action" }, [el("summary", { text: sectionPath ? "Add a page to \u201c" + sectionTitle + "\u201d" : "Add a page" })]);
+    var panel = el("div", { class: "action-panel", id: "add-panel", hidden: "" });
     panel.appendChild(el("p", { text:
       "A page is a Markdown file, such as one in " + folder + ", listed in " + cfg.pages + " " + where +
       ". Say in words what the page is about and how far it has been checked, and link any supporting files. " +
@@ -1021,15 +1023,15 @@
       ", where every build compiles it and checks status lines at its end, like those in " + cfg.leanProof + "." }));
     if (repository) {
       panel.appendChild(linkRow([
-        ["Open an issue about it", newIssue(sectionPath ? "A page for \u201c" + sectionTitle + "\u201d" : "A new page",
-          (sectionPath ? "A page for \u201c" + sectionTitle + "\u201d" : "A new page") + " (from " + address + "):\n\n")],
+        ["Open an issue about it", newIssue(section.path ? "A page for \u201c" + section.title + "\u201d" : "A new page",
+          (section.path ? "A page for \u201c" + section.title + "\u201d" : "A new page") + " (from " + address + "):\n\n")],
         ["Edit " + cfg.pages + " on GitHub", onGitHub("edit", cfg.pages)]
       ]));
     }
     panel.appendChild(el("p", { text: "Or give this request to your AI agent, with the page's subject in place of the part in square brackets:" }));
     panel.appendChild(requestBox(
       "In " + (repositoryUrl || "[address of this repository]") + ", read INSTRUCTIONS.md and follow it.\n\n" +
-      "I want to add a page" + (sectionPath ? " to \u201c" + sectionTitle + "\u201d" : "") + " on the project site (" + address +
+      "I want to add a page" + (section.path ? " to \u201c" + section.title + "\u201d" : "") + " on the project site (" + address +
       "): [what the page should say, and how far it has been checked].\n\n" +
       "Write it in words in a new Markdown file in " + folder + ", with links to any supporting files, and list it in " + cfg.pages + " " + where +
       ". If it includes Lean, put that in a new file in " + leanFolder() + ", ending with status lines in the form used in " + cfg.leanProof +
@@ -1054,18 +1056,28 @@
     });
   }
 
+  // The row of actions under the title of every page: a link to copy, the
+  // editor for the page's Markdown, and the way to add a page beside it.
   function showPageActions() {
     var holder = byId("page-actions");
     if (!holder) return;
     var title = cfg.title || document.title;
     var address = pageAddress();
-    var copy = el("button", { type: "button", text: "Copy a link to this page" });
+    var copy = el("button", { type: "button", text: "Copy a link" });
     copy.addEventListener("click", function () { copyText(address, copy, "Copied the link to \u201c" + title + "\u201d."); });
+    var edit = el("button", { type: "button", id: "edit-open", "aria-controls": "editor", "aria-expanded": "false", text: "Suggest an edit" });
+    edit.addEventListener("click", openEditor);
+    var section = addSection();
+    var panel = addPanel(address, section);
+    var add = el("button", { type: "button", "aria-controls": "add-panel", "aria-expanded": "false", text: addLabel(section) });
+    add.addEventListener("click", function () {
+      panel.hidden = !panel.hidden;
+      add.setAttribute("aria-expanded", String(!panel.hidden));
+    });
     holder.className = "page-actions";
-    holder.appendChild(el("div", { class: "actions" }, [copy]));
-    holder.appendChild(editPanel(title, address));
-    holder.appendChild(addPanel(address));
-    fileLinksToGitHub(holder.closest("article"));
+    holder.appendChild(el("div", { class: "actions" }, [copy, edit, add]));
+    holder.appendChild(panel);
+    fileLinksToGitHub(root);
   }
 
   // The home page answers for addresses of the old one-page site, listed as
@@ -1089,54 +1101,121 @@
   // ------------------------------------------------- suggesting a change
 
   var previewTimer = null;
+  var promptsText = null;
+  var pageText = null;
+  var pageNodes = null;
+
+  // The Markdown of this page, as the editor starts from it.
+  function editableText() {
+    if (cfg.kind === "statement") return Promise.resolve(statementText);
+    if (cfg.kind === "prompts") return Promise.resolve(promptsText);
+    if (pageText !== null) return Promise.resolve(pageText);
+    return settle(read(cfg.source)).then(function (file) { pageText = file.text; return pageText; });
+  }
+
+  // Shows a draft in place of the page, or the page itself again.
+  function preview(text) {
+    if (cfg.kind === "statement") { showStatement(text === null ? statementText : text); return; }
+    if (cfg.kind === "prompts") { showRequests(text === null ? promptsText : text, ""); return; }
+    var heading = byId("title");
+    var body = byId("page-text");
+    if (!pageNodes) pageNodes = { heading: Array.from(heading.childNodes), body: Array.from(body.childNodes) };
+    if (text === null) {
+      clear(heading);
+      clear(body);
+      pageNodes.heading.forEach(function (node) { heading.appendChild(node); });
+      pageNodes.body.forEach(function (node) { body.appendChild(node); });
+      return;
+    }
+    var blocks = parseBlocks(text);
+    if (blocks.length && blocks[0].type === "heading" && blocks[0].level === 1) {
+      clear(heading);
+      inline(heading, blocks.shift().text, null);
+    }
+    showBlocks(body, blocks, null);
+    typeset(body);
+  }
 
   function openEditor() {
-    if (statementText === null) return;
     var editor = byId("editor");
+    if (!editor) return;
     var draft = byId("draft");
-    if (editor.hidden) {
-      draft.value = statementText;
-      editor.hidden = false;
-      byId("preview-banner").hidden = false;
-      byId("edit-open").hidden = true;
-      byId("edit-note").textContent = "";
-    }
-    editor.scrollIntoView({ block: "nearest" });
-    draft.focus();
+    if (!editor.hidden) { draft.focus(); return; }
+    editableText().then(function (text) {
+      if (text === null) {
+        announce("Could not read " + cfg.source + ".");
+        return;
+      }
+      if (editor.hidden) {
+        draft.value = text;
+        editor.hidden = false;
+        byId("preview-banner").hidden = false;
+        byId("edit-note").textContent = "";
+        if (byId("edit-open")) byId("edit-open").setAttribute("aria-expanded", "true");
+      }
+      editor.scrollIntoView({ block: "nearest" });
+      draft.focus();
+    });
   }
 
   function closeEditor() {
     byId("editor").hidden = true;
     byId("preview-banner").hidden = true;
-    byId("edit-open").hidden = false;
-    showStatement(statementText);
-    byId("edit-open").focus();
+    preview(null);
+    var open = byId("edit-open");
+    if (open) {
+      open.setAttribute("aria-expanded", "false");
+      open.focus();
+    }
   }
 
   function copyEditRequest() {
-    var draft = byId("draft").value.replace(/\r\n?/g, "\n").replace(/\s+$/, "") + "\n";
-    var note = byId("edit-note");
-    if (draft === statementText.replace(/\s+$/, "") + "\n") {
-      note.textContent = "You have not changed the text yet.";
-      return;
-    }
-    var template = requests.filter(function (request) { return request.text.indexOf(NEW_TEXT) !== -1; })[0];
-    var text = template
-      ? fillIn(template.text).split(NEW_TEXT).join(draft.replace(/\n$/, ""))
-      : "In " + (repositoryUrl || "[address of this repository]") + ", read INSTRUCTIONS.md and follow it.\n\n" +
-        "I want " + cfg.statement + " to read exactly as written below. Tell me whether this changes the meaning of any target, then propose the change as a pull request.\n\n" +
-        "----------\n" + draft + "----------";
-    copyText(text, byId("edit-copy"), "Copied the request with your version of the statement.");
-    note.textContent = "Paste the request to your AI agent. It will tell you whether the meaning changes and propose the change as a pull request.";
+    editableText().then(function (original) {
+      var draft = byId("draft").value.replace(/\r\n?/g, "\n").replace(/\s+$/, "") + "\n";
+      var note = byId("edit-note");
+      if (draft === (original || "").replace(/\s+$/, "") + "\n") {
+        note.textContent = "You have not changed the text yet.";
+        return;
+      }
+      var opening = "In " + (repositoryUrl || "[address of this repository]") + ", read INSTRUCTIONS.md and follow it.\n\n";
+      var text;
+      if (cfg.kind === "statement") {
+        var template = requests.filter(function (request) { return request.text.indexOf(NEW_TEXT) !== -1; })[0];
+        text = template
+          ? fillIn(template.text).split(NEW_TEXT).join(draft.replace(/\n$/, ""))
+          : opening + "I want " + cfg.statement + " to read exactly as written below. Tell me whether this changes the meaning of any target, then propose the change as a pull request.\n\n" +
+            "----------\n" + draft + "----------";
+        note.textContent = "Paste the request to your AI agent. It will tell you whether the meaning changes and propose the change as a pull request.";
+      } else {
+        text = opening + "I want " + cfg.source + ", the page \u201c" + (cfg.title || document.title) + "\u201d (" + pageAddress() +
+          "), to read exactly as written below. Propose the change as a pull request, and show me its text before you open it.\n\n" +
+          "----------\n" + draft + "----------";
+        note.textContent = "Paste the request to your AI agent. It will propose the change as a pull request.";
+      }
+      copyText(text, byId("edit-copy"), "Copied the request with your version of " + cfg.source + ".");
+    });
   }
 
   function wireEditor() {
-    byId("edit-open").addEventListener("click", openEditor);
+    if (!byId("editor")) return;
+    byId("draft-label").textContent = cfg.kind === "statement" ? "Your version of the statement" : "Your version of " + cfg.source;
+    var about = byId("edit-about");
+    about.appendChild(document.createTextNode("This page is written in "));
+    about.appendChild(el("a", { href: fileLink(cfg.source), text: cfg.source }));
+    about.appendChild(document.createTextNode(". Its title and place on the site are in "));
+    about.appendChild(el("a", { href: fileLink(cfg.pages), text: cfg.pages }));
+    about.appendChild(document.createTextNode("."));
+    if (repository) {
+      about.appendChild(document.createTextNode(" To ask about it instead, "));
+      about.appendChild(el("a", { href: newIssue("About \u201c" + (cfg.title || document.title) + "\u201d",
+        "About the page \u201c" + (cfg.title || document.title) + "\u201d (" + pageAddress() + "):\n\n"), text: "open an issue" }));
+      about.appendChild(document.createTextNode("."));
+    }
     byId("edit-close").addEventListener("click", closeEditor);
     byId("edit-copy").addEventListener("click", copyEditRequest);
     byId("draft").addEventListener("input", function () {
       clearTimeout(previewTimer);
-      previewTimer = setTimeout(function () { showStatement(byId("draft").value); }, 250);
+      previewTimer = setTimeout(function () { preview(byId("draft").value); }, 250);
     });
   }
 
@@ -1168,7 +1247,7 @@
 
     var edit = byId("edit-github");
     if (edit) {
-      edit.href = onGitHub("edit", cfg.statement);
+      edit.href = onGitHub("edit", cfg.source || cfg.statement);
       edit.hidden = false;
     }
   }
@@ -1195,12 +1274,18 @@
       return;
     }
 
+    wireEditor();
+    showPageActions();
     if (cfg.kind === "statement") showStatementPage();
     else if (cfg.kind === "prompts") {
-      settle(read(cfg.prompts)).then(function (prompts) { showRequests(prompts.text, prompts.problem); });
+      settle(read(cfg.prompts)).then(function (prompts) {
+        promptsText = prompts.text;
+        showRequests(prompts.text, prompts.problem);
+        if (location.hash === "#edit") openEditor();
+      });
     } else {
-      showPageActions();
       typeset(root);
+      if (location.hash === "#edit") openEditor();
     }
     openTarget(location.hash);
   }
@@ -1214,7 +1299,6 @@
   }
 
   function showStatementPage() {
-    wireEditor();
     Promise.all([
       settle(read(cfg.statement)),
       settle(read(cfg.leanStatement)),
@@ -1244,7 +1328,6 @@
       }
       statementText = words.text;
       showStatement(statementText);
-      byId("edit-open").hidden = false;
 
       // Anchors that the statement had before the script rebuilt it.
       var hash = location.hash;

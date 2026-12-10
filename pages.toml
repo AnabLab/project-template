@@ -32,7 +32,7 @@ aliases = ["#target-*", "#lean-*", "#statement-heading"]
 [[page]]
 title = "Results"
 path = "results"
-source = "pages/results.md"
+source = "RESULTS.md"
 aliases = ["#results"]
 
 [[page]]

@@ -5,5 +5,5 @@
 The project states two claims about even numbers, in words and in Lean, and collects what contributors find along the way. Reading and discussing the mathematics needs no Lean installation and no GitHub account.
 
 - [The statement](../STATEMENT.md) gives each claim in words beside its Lean form, and says which ones have a checked proof.
-- [Results](results.md) collects special cases, examples and observations contributed so far.
+- [Results](../RESULTS.md) collects special cases, examples and observations contributed so far.
 - [Take part](../PROMPTS.md) offers requests to give your own AI agent, and [INSTRUCTIONS.md](../INSTRUCTIONS.md) explains how the collaboration works.
