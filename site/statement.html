@@ -1,0 +1,43 @@
+<!--
+  The body of the statement page, inside the layout in index.html. The build
+  fills in the title, the text before the first section, and each section:
+  a target beside its Lean declaration, or a note.
+-->
+<section class="statement" aria-labelledby="title">
+  <h1 id="title"><!-- statement-title --></h1>
+  <ul class="summary" id="summary"></ul>
+  <div class="section-head">
+    <a class="path" id="words-link" href="STATEMENT.md">STATEMENT.md</a>
+    <button type="button" id="edit-open" hidden>Suggest a change</button>
+  </div>
+  <p class="lede">
+    Each target is written twice: in words for people, and in Lean for the computer.
+    Lean checks proofs against the Lean version. Whether the two say the same thing is for people to judge.
+  </p>
+
+  <form id="editor" hidden>
+    <label for="draft">Your version of the statement</label>
+    <textarea id="draft" rows="14" spellcheck="true"></textarea>
+    <p class="hint">
+      Formatting: <code># Title</code>, <code>## Section</code>, <code>*emphasis*</code>, <code>**strong**</code>,
+      <code>`code`</code>, lists starting with <code>-</code>, and mathematics between dollar signs.
+    </p>
+    <div class="actions">
+      <button type="button" class="primary" id="edit-copy">Copy the request for your agent</button>
+      <a id="edit-github" hidden>Edit on GitHub instead</a>
+      <button type="button" id="edit-close">Close without copying</button>
+    </div>
+    <p class="hint" id="edit-note" role="status"></p>
+  </form>
+  <p class="banner" id="preview-banner" hidden>Below is a preview of your version. Nothing is saved or sent from this page.</p>
+
+  <div class="prose" id="intro"><!-- statement-intro --></div>
+  <div id="targets"><!-- statement-body --></div>
+  <p class="hint" id="status-source" hidden></p>
+
+  <details class="fold" id="lean-full">
+    <summary>The Lean statements in full <a class="path" id="lean-link" href="Example/Statement.lean">Example/Statement.lean</a></summary>
+    <pre class="lean" id="lean" tabindex="0" aria-label="The Lean statements in full"></pre>
+  </details>
+</section>
+
