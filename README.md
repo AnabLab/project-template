@@ -1,14 +1,22 @@
 # Collaborative research template
 
-A GitHub template for discussing a research problem, stating it in words and Lean, and developing the mathematics in issues and pull requests.
+A GitHub template for discussing a research problem, stating it in words and Lean, and developing the mathematics in issues and pull requests. This repository is also a small working example.
 
-[Open the example page](https://anablab.github.io/project-template/) to compare the words and Lean side by side. Start in [INSTRUCTIONS.md](INSTRUCTIONS.md) or direct your agent to [AGENTS.md](AGENTS.md).
+[Open the example page](https://anablab.github.io/project-template/) to read the statement in words beside its Lean form.
+
+## Take part
+
+Read [INSTRUCTIONS.md](INSTRUCTIONS.md) and work directly on GitHub: [open an issue](https://github.com/AnabLab/project-template/issues) with a question or an idea, comment on one, or propose a change in a [pull request](https://github.com/AnabLab/project-template/pulls).
+
+**Using an AI agent?** Give it this request:
+
+> Read INSTRUCTIONS.md in https://github.com/AnabLab/project-template and help me take part.
 
 Prose uses [CC BY 4.0](LICENSES/CC-BY-4.0.txt); code uses [Apache 2.0](LICENSES/Apache-2.0.txt).
 
 ## Start a project from this template
 
-Choose **Use this template → Create a new repository** on GitHub. Replace the example statement, Lean modules, and prompts. Update the source paths in `index.html` and in the contributor instructions. Pair each mathematical section of `STATEMENT.md` with its declaration by placing “Lean: `DeclarationName`” under its heading. Define an open conjecture as a proposition. A target without a recorded proof is shown as “Statement only”; projects can set `data-open-label` to “Open conjecture”. Run `scripts/build-page` and then `python3 -m http.server --directory .lake/build/pages` for a local preview. The build uses Verso to pair the Markdown with full, semantically highlighted Lean declarations and their type hovers. Each target marker must name exactly one declaration in the configured statements module; use its qualified name when necessary. The required project check builds the site on pull requests. Contributors can edit prose and prompts on GitHub.
+Choose **Use this template → Create a new repository** on GitHub. Replace the example statement, Lean modules, and prompts. Update the source paths in `index.html` and in the contributor instructions, and the repository address in this README and in `INSTRUCTIONS.md`. Pair each mathematical section of `STATEMENT.md` with its declaration by placing “Lean: `DeclarationName`” under its heading. Define an open conjecture as a proposition. A target without a recorded proof is shown as “Statement only”; projects can set `data-open-label` to “Open conjecture”. Run `scripts/build-page` and then `python3 -m http.server --directory .lake/build/pages` for a local preview. The build uses Verso to pair the Markdown with full, semantically highlighted Lean declarations and their type hovers. Each target marker must name exactly one declaration in the configured statements module; use its qualified name when necessary. The required project check builds the site on pull requests. Contributors can edit prose and prompts on GitHub.
 
 GitHub copies the files. A repository administrator also needs to configure these settings in the new repository:
 

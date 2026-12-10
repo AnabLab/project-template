@@ -7,7 +7,7 @@ Each section below is a request you can give to your own AI agent, such as Claud
 ## Start with my agent
 
 ```text
-Read and follow AGENTS.md in {repository}. If this is my first visit with an agent, help me get oriented and set up for what I want to do. Use what you already know about me. If I have already done or skipped onboarding here, continue with my request. If I have no particular task in mind, suggest one place to start.
+Read INSTRUCTIONS.md in {repository} and help me take part. I am interested in [your question or interest, if any]. If I have no particular task in mind, suggest one place to start.
 ```
 
 ## Get oriented
@@ -15,7 +15,7 @@ Read and follow AGENTS.md in {repository}. If this is my first visit with an age
 Your agent reads the project and tells you where it stands.
 
 ```text
-In {repository}, read INSTRUCTIONS.md and AGENTS.md.
+In {repository}, read INSTRUCTIONS.md.
 
 Then tell me briefly, in plain language:
 1. what this project claims (STATEMENT.md);
@@ -32,7 +32,7 @@ Approaches, objections, counterexamples, references and partial results all belo
 ```text
 I want to raise this with the project at {repository}: [your idea, question, counterexample or partial result].
 
-Read INSTRUCTIONS.md and AGENTS.md there. Check whether an open issue or pull request already discusses it. If one does, draft a comment for that thread; if not, draft a new issue. Say plainly what is established and what is a guess, and link related discussions. Unless I have said you may post for me, show me the text first.
+Read INSTRUCTIONS.md there. Check whether an open issue or pull request already discusses it. If one does, draft a comment for that thread; if not, draft a new issue. Say plainly what is established and what is a guess, and link related discussions. Unless I have said you may post for me, show me the text first.
 ```
 
 ## Check that the two statements say the same thing
@@ -40,7 +40,7 @@ Read INSTRUCTIONS.md and AGENTS.md there. Check whether an open issue or pull re
 Lean can check a proof, but only a person can judge whether the Lean statement means what the words say. This request gets you a comparison you can read without knowing Lean.
 
 ```text
-In {repository}, read AGENTS.md and follow it.
+In {repository}, read INSTRUCTIONS.md and follow it.
 
 Compare the statement in words (STATEMENT.md) with the statement in Lean (Example/Statement.lean), including every definition the Lean statement uses.
 
@@ -54,7 +54,7 @@ If you find no difference, say what you checked, so that I can judge how thoroug
 Use this when the wording should be clearer, or when the claim itself should change. On the project page, "Suggest a change" lets you edit the text and puts it into this request for you.
 
 ```text
-In {repository}, read AGENTS.md and follow it.
+In {repository}, read INSTRUCTIONS.md and follow it.
 
 I want STATEMENT.md to read exactly as written between the two lines of dashes below.
 
@@ -72,7 +72,7 @@ I want STATEMENT.md to read exactly as written between the two lines of dashes b
 Your agent finds out what is still missing, tells you its plan and waits for your go-ahead.
 
 ```text
-In {repository}, read AGENTS.md and follow it.
+In {repository}, read INSTRUCTIONS.md and follow it.
 
 Find out what remains to be proved: build the project and read the status lines at the end of Example/Proof.lean. Tell me what is missing and what you propose to do, then wait for my answer.
 
@@ -84,7 +84,7 @@ When I agree, work on a new branch. Do not change STATEMENT.md or Example/Statem
 A second opinion on whether the status shown for this project is true.
 
 ```text
-In {repository}, read AGENTS.md and follow it.
+In {repository}, read INSTRUCTIONS.md and follow it.
 
 Check for yourself whether the proof status shown for this project is true. Build the project from a clean copy. Confirm that the theorem named in the status lines of Example/Proof.lean proves the claim in Example/Statement.lean and not something else. Look for anything that would make the check mean less than it appears to: axioms, `sorry`, changed definitions, or status lines that are not what Lean reports.
 
@@ -96,7 +96,7 @@ Tell me what you ran and what you found. Change nothing.
 A second pair of eyes on a change that someone has proposed.
 
 ```text
-In {repository}, read AGENTS.md and follow it, especially its guidance on reviewing the mathematics.
+In {repository}, read INSTRUCTIONS.md and follow it, especially its guidance on review.
 
 Review pull request [number]. Tell me what it changes, whether it touches either statement, whether it builds, and whether the proof status it states is true. Show me your review before you post it.
 ```
@@ -108,17 +108,17 @@ Use this when the instructions, the page or the build did not work for you.
 ```text
 Something in the setup of {repository} did not work for me: [say what you were doing and what happened].
 
-Read and follow AGENTS.md there, including "Reporting a problem". Check whether it has already been reported. If it has not, write a short report saying what I did, what happened and how to reproduce it, and show it to me before you post it. Leave out anything private.
+Read and follow INSTRUCTIONS.md there, including "Reporting a problem". Check whether it has already been reported. If it has not, write a short report saying what I did, what happened and how to reproduce it, and show it to me before you post it. Leave out anything private.
 ```
 
 ## Hand off an unfinished approach
 
 ```text
-In {repository}, follow AGENTS.md. Help me hand off [argument or issue]. Write down the strongest claim we can justify, its hypotheses, the first step still open and a test that might settle it. Link related work and credit its authors. Draft a comment that another contributor could pick up.
+In {repository}, follow INSTRUCTIONS.md. Help me hand off [argument or issue]. Write down the strongest claim we can justify, its hypotheses, the first step still open and a test that might settle it. Link related work and credit its authors. Draft a comment that another contributor could pick up.
 ```
 
 ## Try an independent derivation
 
 ```text
-In {repository}, follow AGENTS.md. Starting with only this lemma and its hypotheses, try to derive it or find an obstruction: [statement and hypotheses]. Record your reasoning before reading the proposed proof or its reviews. Then compare the arguments and tell me where they agree or diverge.
+In {repository}, follow INSTRUCTIONS.md. Starting with only this lemma and its hypotheses, try to derive it or find an obstruction: [statement and hypotheses]. Record your reasoning before reading the proposed proof or its reviews. Then compare the arguments and tell me where they agree or diverge.
 ```
