@@ -9,7 +9,7 @@ Each section below is a request you can give to your own AI agent, such as Claud
 Start here. Your agent reads the project and tells you where it stands.
 
 ```text
-Read INSTRUCTIONS.md and AGENTS.md in {repository}.
+In {repository}, read INSTRUCTIONS.md and AGENTS.md.
 
 Then tell me briefly, in plain language:
 1. what this project claims (STATEMENT.md);
@@ -24,7 +24,7 @@ Change nothing.
 Lean can check a proof, but only a person can judge whether the Lean statement means what the words say. This request gets you a comparison you can read without knowing Lean.
 
 ```text
-Read AGENTS.md in {repository} and follow it.
+In {repository}, read AGENTS.md and follow it.
 
 Compare the statement in words (STATEMENT.md) with the statement in Lean (Example/Statement.lean), including every definition the Lean statement uses.
 
@@ -38,7 +38,7 @@ If you find no difference, say what you checked, so that I can judge how thoroug
 Use this when the wording should be clearer, or when the claim itself should change. On the project page, "Suggest a change" lets you edit the text and puts it into this request for you.
 
 ```text
-Read AGENTS.md in {repository} and follow it, especially "Changing the statement".
+In {repository}, read AGENTS.md and follow it, especially "Changing the statement".
 
 I want STATEMENT.md to read exactly as written between the two lines of dashes below.
 
@@ -53,8 +53,10 @@ I want STATEMENT.md to read exactly as written between the two lines of dashes b
 
 ## Work on the proof
 
+Your agent finds out what is still missing, tells you its plan and waits for your go-ahead.
+
 ```text
-Read AGENTS.md in {repository} and follow it.
+In {repository}, read AGENTS.md and follow it.
 
 Find out what remains to be proved: build the project and read the status lines at the end of Example/Proof.lean. Tell me what is missing and what you propose to do, then wait for my answer.
 
@@ -66,7 +68,7 @@ When I agree, work on a new branch. Do not change STATEMENT.md or Example/Statem
 A second opinion on whether the status shown for this project is true.
 
 ```text
-Read AGENTS.md in {repository} and follow it.
+In {repository}, read AGENTS.md and follow it.
 
 Check for yourself whether the proof status shown for this project is true. Build the project from a clean copy. Confirm that the theorem named in the status lines of Example/Proof.lean proves the claim in Example/Statement.lean and not something else. Look for anything that would make the check mean less than it appears to: axioms, `sorry`, changed definitions, or status lines that are not what Lean reports.
 
@@ -75,8 +77,10 @@ Tell me what you ran and what you found. Change nothing.
 
 ## Review a pull request
 
+A second pair of eyes on a change that someone has proposed.
+
 ```text
-Read AGENTS.md in {repository} and follow it, especially "Reviewing a pull request".
+In {repository}, read AGENTS.md and follow it, especially its guidance on reviewing the mathematics.
 
 Review pull request [number]. Tell me what it changes, whether it touches either statement, whether it builds, and whether the proof status it states is true. Show me your review before you post it.
 ```

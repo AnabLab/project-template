@@ -8,7 +8,7 @@ Prose uses [CC BY 4.0](LICENSES/CC-BY-4.0.txt); code uses [Apache 2.0](LICENSES/
 
 ## Start a project from this template
 
-Choose **Use this template → Create a new repository** on GitHub. Replace the example statement, Lean modules, and prompts. Update the source paths and theorem name in `index.html` and the references in the contributor instructions. For a project with open conjectures, define the targets as propositions and label them open until a proof exists.
+Choose **Use this template → Create a new repository** on GitHub. Replace the example statement, Lean modules, and prompts. Update the source paths and theorem name in `index.html` and the references in the contributor instructions. For an open conjecture, define the target as a proposition, link the file checking its type in `data-lean-proof`, and leave `data-theorem` empty. The page then shows “Statement only”. To preview locally, serve the repo with `python3 -m http.server`.
 
 GitHub copies the files. A repository administrator also needs to configure these settings in the new repository:
 

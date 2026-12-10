@@ -157,6 +157,7 @@ h2 { font: 600 1.4rem/1.25 var(--serif); margin-bottom: 1rem; }
 .prose a.lean-ref code { border-bottom: 1px solid var(--accent); color: var(--accent); }
 .math.display { display: block; margin: 0 0 0.9rem; text-align: center; overflow-x: auto; }
 .math:not(.done) { font-family: var(--mono); font-size: 0.9em; }
+.nowrap { white-space: nowrap; }
 
 /* Lean source */
 

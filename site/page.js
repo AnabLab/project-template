@@ -236,9 +236,14 @@
       if (c === "$" && text[i + 1] !== "$" && !/\s/.test(text[i + 1] || " ")) {
         end = closingDollar(text, i + 1);
         if (end !== -1) {
+          // Punctuation next to a formula stays on the same line as the formula.
+          var lead = (plain.match(/[(\[\u2018\u201C]+$/) || [""])[0];
+          var tail = (text.slice(end + 1).match(/^[.,;:!?)\]\u2019\u201D]+/) || [""])[0];
+          plain = plain.slice(0, plain.length - lead.length);
           flush();
-          parent.appendChild(mathNode(text.slice(i + 1, end), false));
-          i = end + 1;
+          var math = mathNode(text.slice(i + 1, end), false);
+          parent.appendChild(lead || tail ? el("span", { class: "nowrap" }, [lead, math, tail]) : math);
+          i = end + 1 + tail.length;
           continue;
         }
       }
@@ -510,7 +515,7 @@
         quote: source.slice(at, at + token.text.length + command[0].length)
       });
     });
-    if (!theorem) return found.length ? found[found.length - 1] : null;
+    if (!theorem) return null;
     var short = theorem.split(".").pop();
     return found.filter(function (f) { return f.name === theorem; })[0] ||
       found.filter(function (f) { return f.asked === theorem || f.asked === short; })[0] || null;
@@ -518,6 +523,13 @@
 
   // What the status lines amount to, in words.
   function describeStatus(status) {
+    if (!cfg.theorem) {
+      return {
+        kind: "open",
+        label: "Statement only",
+        summary: "The project states its target in Lean. No proof theorem is claimed here."
+      };
+    }
     if (!status) {
       return {
         kind: "unknown",
@@ -803,7 +815,7 @@
     var template = requests.filter(function (request) { return request.text.indexOf(NEW_TEXT) !== -1; })[0];
     var text = template
       ? fillIn(template.text).split(NEW_TEXT).join(draft.replace(/\n$/, ""))
-      : "Read AGENTS.md in " + (repositoryUrl || "[address of this repository]") + " and follow it.\n\n" +
+      : "In " + (repositoryUrl || "[address of this repository]") + ", read AGENTS.md and follow it.\n\n" +
         "I want " + cfg.statement + " to read exactly as written below. Tell me whether this changes the meaning of the claim, and show me the pull request text before you open it.\n\n" +
         "----------\n" + draft + "----------";
     copyText(text, byId("edit-copy"), "Copied the request with your version of the statement.");
@@ -837,7 +849,7 @@
         a.href = onGitHub("blob", a.getAttribute("href"));
       });
       footer.appendChild(el("a", { href: repositoryUrl + "/pulls", text: "Proposed changes" }));
-      footer.appendChild(el("a", { href: repositoryUrl + "/issues", text: "Report a problem" }));
+      footer.appendChild(el("a", { href: repositoryUrl + "/issues", text: "Issues and research discussions" }));
     }
     byId("words-link").textContent = cfg.statement;
     byId("lean-link").textContent = cfg.leanStatement;
