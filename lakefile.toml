@@ -3,6 +3,8 @@ defaultTargets = ["Example"]
 
 [[lean_lib]]
 name = "Example"
+# Also build contributed modules without requiring an edit to the root import list.
+globs = ["Example.*"]
 
 [[require]]
 name = "verso"
