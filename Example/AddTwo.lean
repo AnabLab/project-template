@@ -3,9 +3,9 @@ import Example.Statement
 /-!
 # A contributed result
 
-An example of a partial result with its own file. `RESULTS.md` describes it in
-words and names the declaration below. The status lines at the end of this file
-are read by the project page, as for the targets.
+An example of a result with its own Lean file. `RESULTS.md` describes it in
+words and links here. Every module in `Example/` is built with the project, so
+the status line at the end of this file is checked by every build.
 -/
 
 namespace Example
