@@ -19,6 +19,16 @@ Then tell me briefly, in plain language:
 Change nothing.
 ```
 
+## Raise an idea, a question or a counterexample
+
+Approaches, objections, counterexamples, references and partial results all belong in the project's issues.
+
+```text
+I want to raise this with the project at {repository}: [your idea, question, counterexample or partial result].
+
+Read INSTRUCTIONS.md and AGENTS.md there. Check whether an open issue or pull request already discusses it. If one does, draft a comment for that thread; if not, draft a new issue. Say plainly what is established and what is a guess, and link related discussions. Unless I have said you may post for me, show me the text first.
+```
+
 ## Check that the two statements say the same thing
 
 Lean can check a proof, but only a person can judge whether the Lean statement means what the words say. This request gets you a comparison you can read without knowing Lean.
@@ -38,7 +48,7 @@ If you find no difference, say what you checked, so that I can judge how thoroug
 Use this when the wording should be clearer, or when the claim itself should change. On the project page, "Suggest a change" lets you edit the text and puts it into this request for you.
 
 ```text
-In {repository}, read AGENTS.md and follow it, especially "Changing the statement".
+In {repository}, read AGENTS.md and follow it.
 
 I want STATEMENT.md to read exactly as written between the two lines of dashes below.
 

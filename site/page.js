@@ -937,9 +937,9 @@
 
     var join = byId("join");
     var how = byId("join-how");
-    join.insertBefore(el("a", { href: repositoryUrl + "/issues", text: "Discussion and open questions" }), how);
-    join.insertBefore(el("a", { href: repositoryUrl + "/issues/new", text: "Raise an idea or a problem" }), how);
-    join.insertBefore(el("a", { href: repositoryUrl + "/pulls", text: "Proposed changes" }), how);
+    join.insertBefore(el("a", { href: repositoryUrl + "/issues", text: "Issues and research discussions" }), how);
+    join.insertBefore(el("a", { href: repositoryUrl + "/issues/new", text: "Open an issue" }), how);
+    join.insertBefore(el("a", { href: repositoryUrl + "/pulls", text: "Pull requests" }), how);
     how.href = onGitHub("blob", how.getAttribute("href"));
 
     var edit = byId("edit-github");

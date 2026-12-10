@@ -8,7 +8,7 @@ For a change to the repository, use ordinary GitHub branches or forks and pull r
 
 ## Working with Lean
 
-Install the version selected by `lean-toolchain` using elan and run `lake build` in the repository root. The example is a proposition in `Example/Statement.lean` and a theorem of that type in `Example/Proof.lean`. An open conjecture can be a definition of type `Prop` with no proof theorem. Changes to a statement should address both its words and its Lean type.
+Install the version selected by `lean-toolchain` using elan and run `lake build` in the repository root. The example has two propositions in `Example/Statement.lean`; `Example/Proof.lean` has a theorem of the first one's type and none for the second. An open conjecture can be a definition of type `Prop` with no proof theorem. In `STATEMENT.md`, the line “Lean: `Name`” under a heading ties that section to its declaration on the project page; keep it when you edit. Changes to a statement should address both its words and its Lean type.
 
 For a claimed proof, check the exact theorem type and use `#print axioms` to inspect its dependencies. The example records the expected output using `#guard_msgs`; Lean checks that expectation during the build. Standard logical axioms can appear. A dependency on `sorryAx` indicates an admitted step; other assumptions need to be identified and justified. Review the semantic match with the prose independently. Clearly state what is open, partially proved, or proved under extra assumptions.
 
