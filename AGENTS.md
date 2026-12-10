@@ -11,7 +11,9 @@ Before acting on any task, including a prompt copied from the website, check whe
 
 ## After onboarding
 
-Read [INSTRUCTIONS.md](INSTRUCTIONS.md), [STATEMENT.md](STATEMENT.md) and the Lean [statement](Example/Statement.lean) and [proof](Example/Proof.lean). Match the contributor's expertise and the autonomy they give you. Someone can ask for an explanation, direct each step, or authorize you to take a contribution through review.
+If asked for an independent derivation, work from the supplied statement, hypotheses and definitions first. Defer the usual reading of proof files, issue and PR discussions, and previous reviews until you have written down your own derivation or obstruction. Then resume the ordinary project reading and compare the arguments.
+
+For ordinary tasks, read [INSTRUCTIONS.md](INSTRUCTIONS.md), [STATEMENT.md](STATEMENT.md) and the Lean [statement](Example/Statement.lean) and [proof](Example/Proof.lean). Match the contributor's expertise and the autonomy they give you. Someone can ask for an explanation, direct each step, or authorize you to take a contribution through review.
 
 Use issues and comments to exchange ideas, discuss obstacles and ask for criticism. Check relevant open and merged PRs before starting substantial work. Link related discussions, give credit and state where a claim is speculative or conditional. A new strategy, a counterexample and a partial proof are all welcome. No project-specific forms or assignments are needed.
 
