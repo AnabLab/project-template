@@ -3,3 +3,8 @@ defaultTargets = ["Example"]
 
 [[lean_lib]]
 name = "Example"
+
+[[require]]
+name = "verso"
+git = "https://github.com/leanprover/verso"
+rev = "c0fce8ca212d6a33d010c3be09bec07dfa3b9ed4"
