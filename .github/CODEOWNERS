@@ -1,0 +1,6 @@
+# Changes to the checks, their inputs, or publication need a maintainer review.
+/.github/             @adamtopaz
+/lean-toolchain       @adamtopaz
+/lakefile.*           @adamtopaz
+/lake-manifest.json   @adamtopaz
+/scripts/             @adamtopaz
