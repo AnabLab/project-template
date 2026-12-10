@@ -4,6 +4,10 @@ on:
   merge_group:
   push:
     branches: [main]
+# Serialize main builds and publication; PRs and queue checks have independent groups.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'publish-main' || github.run_id }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -30,6 +34,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Export the checked revision
+        shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
