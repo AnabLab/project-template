@@ -983,7 +983,7 @@
       result.lines = ranges[k] || null;
       result.id = resultId(result.title, used);
       // Names in `code`, which link to the targets they name, and the files
-      // of the repository that the words link to.
+      // of the repository that the words link to, apart from the page's own.
       result.mentions = [];
       result.files = [];
       result.blocks.forEach(function (block) {
@@ -992,7 +992,8 @@
           (t.match(/`[^`\n]+`/g) || []).forEach(function (code) { result.mentions.push(code.slice(1, -1).trim()); });
           (t.match(/\]\([^)\s]+\)/g) || []).forEach(function (link) {
             var path = repositoryPath(link.slice(2, -1));
-            if (path && path !== cfg.results && result.files.indexOf(path) === -1) result.files.push(path);
+            var own = [cfg.results, cfg.statement, cfg.leanStatement, cfg.leanProof, cfg.prompts].indexOf(path) !== -1;
+            if (path && !own && result.files.indexOf(path) === -1) result.files.push(path);
           });
         });
       });
