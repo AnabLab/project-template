@@ -4,9 +4,15 @@ Each section below is a request you can give to your own AI agent, such as Claud
 
 `{repository}` stands for the address of this repository. The project page fills it in.
 
+## Start with my agent
+
+```text
+Read and follow AGENTS.md in {repository}. If this is my first visit with an agent, help me get oriented and set up for what I want to do. Use what you already know about me. If I have already done or skipped onboarding here, continue with my request. If I have no particular task in mind, suggest one place to start.
+```
+
 ## Get oriented
 
-Start here. Your agent reads the project and tells you where it stands.
+Your agent reads the project and tells you where it stands.
 
 ```text
 In {repository}, read INSTRUCTIONS.md and AGENTS.md.
@@ -102,5 +108,17 @@ Use this when the instructions, the page or the build did not work for you.
 ```text
 Something in the setup of {repository} did not work for me: [say what you were doing and what happened].
 
-Read "Reporting a problem" in AGENTS.md there. Check whether it has already been reported. If it has not, write a short report saying what I did, what happened and how to reproduce it, and show it to me before you post it. Leave out anything private.
+Read and follow AGENTS.md there, including "Reporting a problem". Check whether it has already been reported. If it has not, write a short report saying what I did, what happened and how to reproduce it, and show it to me before you post it. Leave out anything private.
+```
+
+## Hand off an unfinished approach
+
+```text
+In {repository}, follow AGENTS.md. Help me hand off [argument or issue]. Write down the strongest claim we can justify, its hypotheses, the first step still open and a test that might settle it. Link related work and credit its authors. Draft a comment that another contributor could pick up.
+```
+
+## Try an independent derivation
+
+```text
+In {repository}, follow AGENTS.md. Starting with only this lemma and its hypotheses, try to derive it or find an obstruction: [statement and hypotheses]. Record your reasoning before reading the proposed proof or its reviews. Then compare the arguments and tell me where they agree or diverge.
 ```
