@@ -20,14 +20,44 @@ An agent can help with any of these. For example, it can turn a mathematical que
 
 ## First visit or return with an agent
 
-*For agents.* Before acting on any request, including one copied from the project page, check whether this person has already completed or skipped onboarding for this upstream repository. If so, go straight to their request. Revisit onboarding only when they ask.
+*For agents.* Before acting on any request, including one copied from the project page, check whether this person has already completed or skipped onboarding for this upstream repository. If so, go straight to their request, starting with “Start or resume a task” below. Revisit onboarding only when they ask.
 
 1. Use what they have already told you. In one brief exchange, ask what interests them, what research or practical experience they want to bring, and how much initiative they want you to take. They might want a private explanation, a draft, or help carrying an agreed change through review. Ask about GitHub or Lean experience where it affects the next step. They may skip any question or all of onboarding.
-2. Help them try the smallest setup their chosen activity needs. For reading or drafting, open the public page together. For posting, offer browser sign-in or help them create a [GitHub account](https://github.com/signup). For terminal work, check for Git and the [GitHub CLI](https://cli.github.com/), help install missing tools for their OS with permission, and verify sign-in with `gh auth status`. Let the human handle credentials and device codes directly in the login flow. For a pull request, help them identify the upstream and their fork or writable branch. For local Lean work, check [elan](https://lean-lang.org/install/) and `lake --version` in the checkout, then follow "Working with Lean" below. Explain substantial downloads before starting them.
+2. Help them try the smallest setup their chosen activity needs. For reading or drafting, open the public page together. For posting, offer browser sign-in or help them create a [GitHub account](https://github.com/signup). For terminal work, check for Git and the [GitHub CLI](https://cli.github.com/), help install missing tools for their OS with permission, and verify sign-in with `gh auth status`. Let the human handle credentials and device codes directly in the login flow. For a pull request, help them identify the upstream and their fork or writable branch. For local Lean work, check [elan](https://lean-lang.org/install/) and `lake --version` in the checkout, then follow “Working with Lean” below. Explain substantial downloads before starting them.
 3. Remember completion or a decision to skip privately, keyed to the upstream owner/repo. Use existing conversation context or private project memory. For local agents a shared convention is a file containing only `done` or `skipped` at `${XDG_STATE_HOME:-$HOME/.local/state}/anablab/onboarding/<upstream-owner>/<repo>` (lower-case names). Check it on entry and offer to save it once, outside the checkout. Save personal preferences only if requested. If private storage is unavailable or unwanted, give the contributor a one-line handoff (“Onboarding done for OWNER/REPO”) to paste into a fresh session. Honor that cue immediately.
 4. Resume their original request. If they came to explore, suggest one next step that fits their interests and link the relevant discussion. Help with additional tools later as the work calls for them.
 
 Match the contributor's expertise and the autonomy they give you. Someone can ask for an explanation, direct each step, or authorize you to take a contribution through review.
+
+## Start or resume a task
+
+The repository is the shared record of the work. Commits on `main` are what the project has accepted. Branches and pull requests are proposals, and issues and reviews are where they are discussed. Other contributors cannot see a private chat, an agent's memory or a file that exists only on your computer. If a conclusion should survive a handoff, post it in the issue or pull request, or add it as a file in a pull request.
+
+Whenever you start or come back to a task in a clone:
+
+1. Find the upstream (this repository) and the revision you are working from. `git remote -v` lists the remotes. In a clone of your fork, add this repository with `git remote add upstream <address of this repository>`.
+2. Fetch recent changes with `git fetch upstream` (or `git fetch origin` in a clone of this repository), and read new comments in the issue or pull request you are working on.
+3. Check `git status` before you change anything. Keep local edits you find: commit them to a branch or stash them, and ask before discarding someone else's work.
+4. Compare your branch with `upstream/main`. What is on `main` is accepted. An open pull request may still change or be declined.
+
+Working only in the browser, read the newest comments and check whether the pull request was merged or closed. Before you stop, push your branch and say in the pull request or issue what is established, what you checked and what is still open. Keep personal notes, such as onboarding preferences, out of the repository. An independent derivation is the one case where you read the discussion later; see “Discuss and choose work”.
+
+### Example: a handoff between two clones
+
+Ada drafts a lemma on a branch of her fork and opens pull request 12, linking the issue where the lemma was proposed. Before stopping, she pushes her last commit and comments in the pull request: the lemma builds, and the case n = 0 is still unchecked.
+
+Ben continues in his own clone:
+
+```bash
+git fetch upstream
+git status                                 # shows unfinished edits of his own
+git stash push --include-untracked         # keeps them aside, unchanged
+git log --oneline -1 upstream/main         # the accepted state
+git fetch upstream pull/12/head:ada-lemma  # Ada's proposal (or: gh pr checkout 12)
+git switch ada-lemma
+```
+
+Later, `git stash pop` on his own branch brings his edits back. He reads the issue and the pull request for what is settled. Anything Ada told only her agent is not there, so he asks in the pull request if something is missing. He works on his own branch from hers and opens a pull request that links hers. Once a pull request is merged, a fresh clone of `main` contains the result, and the merged pull request records how it was reached.
 
 ## Discuss and choose work
 
