@@ -3,8 +3,8 @@ import Example.Statement
 /-!
 # A contributed result
 
-An example of a result with its own Lean file. `RESULTS.md` describes it in
-words and links here. Every module in `Example/` is built with the project, so
+An example of a result with its own Lean file. `pages/results/add-two.md`
+describes it in words and links here. Every module in `Example/` is built with the project, so
 the status line at the end of this file is checked by every build.
 -/
 
