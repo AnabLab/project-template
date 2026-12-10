@@ -1189,14 +1189,22 @@
       el("div", { class: "pair" }, [el("div", { class: "side" }, [wordsLabel, words]), lean])
     ]);
 
+    // Declarations with the same status share one sentence.
     var basis = el("div", { class: "basis" });
     if (!declared.length) basis.appendChild(el("p", { text: overall.summary }));
+    var groups = [];
     declared.forEach(function (d) {
-      basis.appendChild(el("p", { text: (declared.length > 1 ? d.name + ": " : "") + d.status.summary }));
-      if (d.status.quote) {
+      var group = groups.filter(function (g) { return g.summary === d.status.summary; })[0];
+      if (!group) groups.push(group = { summary: d.status.summary, names: [], quotes: [] });
+      group.names.push(d.name);
+      if (d.status.quote) group.quotes.push(d.status.quote);
+    });
+    groups.forEach(function (group) {
+      basis.appendChild(el("p", { text: (declared.length > 1 ? group.names.join(", ") + ": " : "") + group.summary }));
+      if (group.quotes.length) {
         var evidence = el("details", {}, [el("summary", { text: "What this status rests on" })]);
-        evidence.appendChild(plainLean(d.status.quote));
-        evidence.appendChild(el("p", { class: "hint", text: "Whenever the project is built, Lean compares the first of these lines with what it finds itself, and the build fails if they differ." }));
+        group.quotes.forEach(function (quote) { evidence.appendChild(plainLean(quote)); });
+        evidence.appendChild(el("p", { class: "hint", text: "Whenever the project is built, Lean compares each comment with what it finds itself, and the build fails if they differ." }));
         basis.appendChild(evidence);
       }
     });
