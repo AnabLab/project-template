@@ -1,17 +1,19 @@
 import Example.Statement
 
 /-!
-# The proof, and how far it has got
+# Proofs, and how far they have got
 
-The proof of the claim goes here. The last lines of this file state the proof's
-status, and Lean checks them on every build: if they stop being true, the build
-fails. `AGENTS.md` lists the forms those lines can take.
+A target has a proof once this file has a theorem whose type is exactly the
+target, followed by status lines. Lean checks the status lines on every build:
+if they stop being true, the build fails. `AGENTS.md` lists the forms they take.
+
+`ProductClaim` has no theorem here: no proof of it is recorded.
 -/
 
 namespace Example
 
-/-- The claim in `Example/Statement.lean` holds. -/
-theorem claim : Claim := by
+/-- `SumClaim` holds. -/
+theorem sumClaim : SumClaim := by
   intro m n hm hn
   obtain ⟨a, rfl⟩ := hm
   obtain ⟨b, rfl⟩ := hn
@@ -19,7 +21,7 @@ theorem claim : Claim := by
 
 end Example
 
--- Proof status. Lean compares the comment below with what it finds.
-/-- info: 'Example.claim' does not depend on any axioms -/
+-- Status of `sumClaim`. Lean compares the comment below with what it finds.
+/-- info: 'Example.sumClaim' does not depend on any axioms -/
 #guard_msgs in
-#print axioms Example.claim
+#print axioms Example.sumClaim
